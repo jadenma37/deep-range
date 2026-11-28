@@ -97,8 +97,31 @@ input[type=text]:focus{outline:none;border-color:var(--ball)}
 .ptsBig{font:400 clamp(26px,4vw,36px)/1 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 14px rgba(255,107,44,.6)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 /* end card */
+.ehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tag2{font:14px/1 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 8px rgba(255,107,44,.6)}
+.hero{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.heroSub{font-size:22px;color:var(--mute);padding-bottom:6px}.heroSub b{font:400 15px/1.6 'Press Start 2P',monospace}
+.sh{margin:6px 0 10px;font:13px/1 Silkscreen,monospace;letter-spacing:.14em;color:var(--mute);display:flex;align-items:center;gap:10px;font-weight:400}
+.sh::after{content:"";flex:1;border-top:2px dashed #3a2d4d}.sh span{color:#6a5a84}
+.field{position:relative;min-height:190px}.field svg{display:block}
+.mute{color:var(--mute);margin:0}
+.beat{margin:8px 0 0;font:13px/1.5 'Press Start 2P',monospace;color:#7fd6ff;letter-spacing:.04em}.beat b{color:var(--led);font-weight:400}
+.chartRow{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.mc svg{display:block;width:100%;height:auto;border:3px solid #07040c}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.log li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding-bottom:6px;border-bottom:2px dashed #2a2138}
+.ln{width:24px;height:24px;display:grid;place-items:center;font:11px/1 'Press Start 2P',monospace;color:#07040c}
+.la{font-size:21px;line-height:1.1}.la small{display:block;font-size:16px;color:var(--mute)}
+.lt{display:block;font-size:19px;white-space:nowrap}
+.bands{list-style:none;margin:0;padding:0}
+.bands li{display:grid;grid-template-columns:14px 5.5em minmax(0,1fr);gap:12px;align-items:center;padding:9px 6px;border-bottom:2px solid #2a2138;color:var(--mute)}
+.bands li.me{color:var(--ink);background:#1d1530;outline:2px solid var(--line)}
+.bands .bb{width:12px;height:12px}.bands .br{font:11px/1 'Press Start 2P',monospace}
+.bands b{font-weight:400;color:inherit}
+@media(max-width:600px){.chartRow{grid-template-columns:minmax(0,1fr)}.mc{max-width:320px;margin:0 auto;width:100%}.lt{font-size:16px}}
+
 .end{background:rgba(15,10,23,.72);justify-content:flex-start}
-.card{width:min(640px,100%);background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #07040c;padding:18px;text-align:left;display:grid;gap:14px}
+.card{width:min(760px,100%);background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #07040c;padding:18px;text-align:left;display:grid;gap:14px}
 .total{font:400 clamp(36px,8vw,64px)/1 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 18px rgba(255,107,44,.7)}
 .verdict{font:400 clamp(13px,2.4vw,18px)/1.4 'Press Start 2P',monospace}
 .kpis{display:flex;flex-wrap:wrap;gap:10px 26px}
@@ -124,7 +147,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 <div class="scan"></div>
 <header class="hud">
   <span class="tag">DEEP RANGE</span>
-  <div class="sb" aria-live="polite"><div><small>Prompt</small><b id="hq">–/7</b></div><div><small>Points</small><b id="hp">000</b></div><div><small>Range</small><b id="hr">0 FT</b></div></div>
+  <div class="sb" aria-live="polite"><div><small>Prompt</small><b id="hq">–/7</b></div><div><small>Points</small><b id="hp">000</b></div><div><small>Distance</small><b id="hr">0 FT</b></div></div>
 </header>
 <div class="banner" id="banner"></div>
 <section class="overlay home" id="home">
@@ -238,7 +261,7 @@ const cv=document.getElementById('cv'),cx=cv.getContext('2d');
 let W=0,H=0,ppf=3,ox=0,cam=0;
 function size(){const PX=innerWidth<600?3:4;W=Math.ceil(innerWidth/PX);H=Math.ceil(innerHeight/PX);cv.width=W;cv.height=H;const cw=Math.round(Math.min(W*.8,170));ppf=cw/50;ox=Math.round((W-cw)/2)}
 size();addEventListener('resize',size);
-const S={focus:42,lights:0,player:4,x:25,shots:[],ball:null,walking:false,flash:0};
+const S={focus:42,lights:0,player:4,x:25,shots:[],ball:null,walking:false,flash:0,jump:0,hasBall:true};
 const tweens=[],ease=u=>u<.5?4*u*u*u:1-(-2*u+2)**3/2;
 function tween(o,k,to,dur,f=ease){return new Promise(res=>{if(RM||dur<=0){o[k]=to;res();return}tweens.push({o,k,from:o[k],to,dur,t0:performance.now(),f,res})})}
 const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
@@ -256,11 +279,11 @@ function hoop(y,dir,flash){
   if(flash)for(let i=0;i<8;i++){const a=i*Math.PI/4+flash*3;px(rx+Math.cos(a)*(6+(1-flash)*8),ry+Math.sin(a)*(6+(1-flash)*8),1,1,'#fff')}}
 const SPRITE=['..HHH..','..HHH..','.JJJJJ.','JJJJJJJ','H.JJJ.H','..SSS..','..L.L..','..L.L..'],SC={H:'#8d5a3b',J:'#ff6b2c',S:'#1d1630',L:'#8d5a3b'};
 function player(now){
-  const bx=SX(S.x)-3,by=SY(S.player)-4,step=S.walking?Math.floor(now/110)%2:0;
-  cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(Math.round(bx),Math.round(by+7),7,2);
+  const bx=SX(S.x)-3,gy=SY(S.player)-4,by=gy-Math.round(S.jump*5),step=S.walking?Math.floor(now/(S.fast?70:110))%2:0;
+  cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(Math.round(bx),Math.round(gy+7),7,2);
   SPRITE.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='.')return;let yy=j;if(ch==='L'&&step&&(i===2?j===7:j===6))return;px(bx+i,by+yy,1,1,SC[ch])}));
-  if(!S.ball){const b=Math.abs(Math.sin(now/170))*3;px(bx+7,by+5-b,2,2,'#ff8a3d');px(bx+7,by+5-b,1,1,'#ffd0b0')}}
-function ball(){const b=S.ball,t=b.t,x=b.x0+(b.x1-b.x0)*t,y=b.y0+(b.y1-b.y0)*t,h=Math.sin(Math.PI*t)*b.h,s=2+Math.round(Math.sin(Math.PI*t)*2);
+  if(!S.ball&&S.hasBall){const b=Math.abs(Math.sin(now/170))*3;px(bx+7,by+5-b,2,2,'#ff8a3d');px(bx+7,by+5-b,1,1,'#ffd0b0')}}
+function ball(){const b=S.ball,t=b.t,x=b.x0+(b.x1-b.x0)*t,y=b.y0+(b.y1-b.y0)*t,h=Math.sin(Math.PI*t)*b.h+(b.lift||0)*(1-t),s=2+Math.round(Math.sin(Math.PI*t)*2);
   cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(Math.round(SX(x)),Math.round(SY(y)),2,1);
   px(SX(x)-s/2,SY(y)-h-s/2,s,s,'#ff8a3d');px(SX(x)-s/2,SY(y)-h-s/2,1,1,'#ffd0b0')}
 function draw(now){
@@ -294,24 +317,37 @@ const hr=document.getElementById('hr');let lastR='';
 function loop(now){
   for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i],u=Math.min(1,(now-tw.t0)/tw.dur);tw.o[tw.k]=tw.from+(tw.to-tw.from)*tw.f(u);if(u>=1){tweens.splice(i,1);tw.res()}}
   if(S.flash>0)S.flash=Math.max(0,S.flash-.03);
-  draw(now);const rr=Math.round(S.player)+' FT';if(rr!==lastR){hr.textContent=rr;lastR=rr}
+  draw(now);const rr=Math.round(Math.hypot(S.x-25,S.player))+' FT';if(rr!==lastR){hr.textContent=rr;lastR=rr}
   requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 async function flicker(to){for(const v of[.7,.1,.85,.25,to]){S.lights=v;await wait(70+Math.random()*60)}}
-async function shoot(make){
-  const x0=S.x+.8,y0=S.player-.4,x1=make?25:S.x+(S.x<25?2.5:-2.5),y1=make?0:Math.max(1.2,S.player*.5);
-  S.ball={x0,y0,x1,y1,t:0,h:make?10+Math.min(44,S.player*.6):6};
-  const dur=make?650+S.player*9:650,home=S.player,vis=H/ppf,hoopF=.18*vis;
-  const pan=make&&(S.focus-.34*vis)>-3;
-  await Promise.all([tween(S.ball,'t',1,dur,u=>u),pan?tween(S,'focus',hoopF,dur):null]);
-  S.ball=null;if(make)S.flash=1;
-  if(pan){await wait(260);await tween(S,'focus',home,650)}}
+/* each tier is its own shot: distance from the rim, in feet */
+const DIST=[null,3,9,16,24.5,33,46],ANG=[0,-35,30,-58,52,-15,22],IDLE={x:25,y:19,focus:14};
+function spotFor(t,k){const d=DIST[t];let a=ANG[k%7]*(d>30?.5:1)*Math.PI/180;if(Math.abs(Math.sin(a))*d>21)a=Math.sign(a)*Math.asin(21/d);return{x:25+Math.sin(a)*d,y:Math.cos(a)*d}}
+async function moveTo(x,y,fast){const d=Math.hypot(x-S.x,y-S.player),dur=Math.min(1400,220+d*(fast?14:30));S.walking=true;S.fast=!!fast;
+  await Promise.all([tween(S,'x',x,dur,u=>u),tween(S,'player',y,dur,u=>u)]);S.walking=false;S.fast=false}
+async function release(t){ /* t = tier, 0 = miss */
+  const make=t>0,d=Math.hypot(S.x-25,S.player);
+  await tween(S,'jump',1,t===1?140:190,u=>1-(1-u)**2);
+  const arcH=[9,3,13,11,14,18,26][t],x1=make?25:25+(S.x<25?-3.5:3.5),y1=make?0:Math.max(2,S.player*.35);
+  S.hasBall=false;S.ball={x0:S.x+.6,y0:S.player-.3,x1,y1,t:0,h:arcH,lift:5};
+  const dur=t===1?320:t===2?640+d*10:420+d*14;
+  setTimeout(()=>tween(S,'jump',0,220,u=>u*u),RM?0:120);
+  await tween(S.ball,'t',1,dur,u=>u);
+  if(make){S.flash=1;S.ball={x0:25,y0:0,x1:25,y1:1.4,t:0,h:0,lift:0};await tween(S.ball,'t',1,220,u=>u)}
+  else{const bx=S.ball.x1,by=S.ball.y1;S.ball={x0:bx,y0:by,x1:bx+(bx<25?-3:3),y1:by+4,t:0,h:5,lift:0};await tween(S.ball,'t',1,420,u=>u)}
+  S.ball=null}
+async function playShot(t,k){
+  const vis=H/ppf;tween(S,'focus',Math.max(IDLE.focus,.24*vis),650);
+  if(t===1){const a=spotFor(1,k),st={x:25+(a.x-25)*4.5,y:a.y*4.5};await moveTo(st.x,st.y);await moveTo(a.x,a.y,true);await release(1)}
+  else if(t){const a=spotFor(t,k);await moveTo(a.x,a.y);await wait(120);await release(t)}
+  else{const a=spotFor(3,k);await moveTo(a.x+1.5,a.y+3);await wait(120);await release(0)}
+  return t?spotFor(t,k):null}
 /* ================= the game ================= */
 const $=id=>document.getElementById(id),home=$('home'),dock=$('dock'),endv=$('endv'),banner=$('banner'),hq=$('hq'),hp=$('hp');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let G=null,tick=null,busy=false;
 const score=r=>r.reduce((s,x)=>s+(x.t?T[x.t].p:0),0);
-const XS=[25,18,32,21,30,15,35];
 function hud(pts){hq.textContent=G?`${Math.min(G.i+1,N)}/${N}`:'–/7';hp.textContent=String(pts??(G?score(G.res):0)).padStart(3,'0')}
 function showBanner(t,sub,c){banner.style.setProperty('--c',c);banner.innerHTML=`<div class="bt">${esc(t)}</div>${sub?`<div class="bp">${esc(sub)}</div>`:''}`;banner.classList.remove('show');void banner.offsetWidth;banner.classList.add('show')}
 $('tiers').innerHTML=T.slice(1).map(t=>`<li style="--c:${t.c}"><span>${t.n}</span><span>${t.p} pts</span></li>`).join('')+`<li style="--c:#6a5a84"><span>Airball</span><span>0 pts</span></li>`;
@@ -327,7 +363,7 @@ async function intro(){
   line.textContent=sc&&sc.length?`${sc.length} playing today · average ${Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)}`:'';
 }
 $('free').addEventListener('click',()=>start('free'));
-function replayShots(){let s=0;S.shots=[];G.res.forEach((r,k)=>{if(r.t){s+=T[r.t].p;S.shots.push({x:XS[k],y:4+s/10,c:T[r.t].c})}});S.player=4+s/10;S.focus=S.player;S.x=XS[Math.max(0,G.res.length-1)];S.lights=1}
+function replayShots(){S.shots=[];G.res.forEach((r,k)=>{if(r.t){const p=spotFor(r.t,k);S.shots.push({x:p.x,y:p.y,c:T[r.t].c})}});S.x=IDLE.x;S.player=IDLE.y;S.focus=Math.max(IDLE.focus,.24*H/ppf);S.lights=1}
 async function start(mode){
   if(busy)return;busy=true;
   G={mode,ps:pick(mode==='daily'?rng('deep-range-'+today):Math.random),res:[],i:0};
@@ -337,11 +373,12 @@ async function start(mode){
   S.lights=0;S.player=42;S.x=25;S.focus=60;
   showBanner('TIP OFF','', '#ff8a3d');
   const fl=flicker(1);S.walking=true;
-  await Promise.all([fl,tween(S,'focus',4,1500),tween(S,'player',4,1500)]);
+  await Promise.all([fl,tween(S,'focus',IDLE.focus,1500),tween(S,'player',IDLE.y,1500)]);
   S.walking=false;busy=false;ask();
 }
 function ask(){
-  hud();clearInterval(tick);
+  hud();clearInterval(tick);S.hasBall=true;banner.classList.remove('show');
+  if(Math.hypot(S.x-IDLE.x,S.player-IDLE.y)>.5){moveTo(IDLE.x,IDLE.y);tween(S,'focus',IDLE.focus,700)}
   const p=G.ps[G.i];let sel=-1,items=[],pend=null,live=true;const deadline=performance.now()+SECS*1000;
   dock.hidden=false;
   dock.innerHTML=`<div class="dq"><span class="qn">PROMPT ${G.i+1}/${N}</span><span class="secs" id="secs">${SECS}</span></div>
@@ -383,45 +420,83 @@ async function resolve(p,i,why,typed){
   <div class="ansl">${r.t?esc(r.ans):r.ans?`Time. “${esc(r.ans)}” wasn't accepted`:'Shot clock ran out'}</div></div><div class="ptsBig" id="pts">+0</div></div>
   <div class="row"><button class="btn" id="next" disabled>${last?'FINAL SCORE ▶':'NEXT PROMPT ▶'}</button></div>`;
   const nb=dock.querySelector('#next'),pts=dock.querySelector('#pts');
+  dock.hidden=true;
+  const spot=await playShot(r.t,k);
   showBanner(r.t?T[r.t].n.toUpperCase():'AIRBALL',r.t?'+'+T[r.t].p:'',c);
-  if(r.t){
-    const gain=T[r.t].p,to=4+(before+gain)/10,dur=700+gain*9,t0=performance.now();
-    const count=now=>{const u=RM?1:Math.min(1,(now-t0)/dur),v=Math.round(gain*u);pts.textContent='+'+v;hud(before+v);if(u<1)requestAnimationFrame(count)};requestAnimationFrame(count);
-    S.walking=true;await Promise.all([tween(S,'player',to,dur),tween(S,'focus',to,dur),tween(S,'x',XS[k],dur)]);S.walking=false;
-    await shoot(true);S.shots.push({x:XS[k],y:to,c:T[r.t].c});
-  }else await shoot(false);
+  if(spot)S.shots.push({x:spot.x,y:spot.y,c:T[r.t].c});
+  dock.hidden=false;
+  if(r.t){const gain=T[r.t].p,dur=600,t0=performance.now();
+    const count=now=>{const u=RM?1:Math.min(1,(now-t0)/dur),v=Math.round(gain*u);pts.textContent='+'+v;hud(before+v);if(u<1)requestAnimationFrame(count)};requestAnimationFrame(count)}
+  await wait(500);
   nb.disabled=false;nb.focus();
   nb.addEventListener('click',()=>{G.i++;if(G.i>=N){dock.hidden=true;end()}else ask()});
 }
+const BANDS=[{lo:0,hi:150,n:'Bench warmer',d:'Keep getting shots up.',c:'#ffe3b0'},{lo:151,hi:250,n:'Rotation player',d:'You belong out there.',c:'#ffc07a'},{lo:251,hi:350,n:'Starter',d:'Real range. Coach trusts you.',c:'#ff9a4d'},{lo:351,hi:449,n:'All-Star',d:'Defenses have to respect it.',c:'#ff4f8b'},{lo:450,hi:700,n:'Hall of Famer',d:'Logo range, every night.',c:'#7fd6ff'}];
+const bandOf=s=>BANDS.find(b=>s>=b.lo&&s<=b.hi)||BANDS[0];
+const BALL=(x,y,r)=>`<g transform="translate(${x} ${y})"><circle r="${r}" fill="#ff6b2c" stroke="#07040c" stroke-width="2"/><path d="M${-r} 0H${r}M0 ${-r}V${r}M${-r*.7} ${-r*.7}Q0 0 ${-r*.7} ${r*.7}M${r*.7} ${-r*.7}Q0 0 ${r*.7} ${r*.7}" fill="none" stroke="#07040c" stroke-width="1.5"/></g>`;
+/* today's field: smoothed distribution of every score, your ball sitting on the arc */
+function drawField(fig,sc,s){
+  const W=fig.clientWidth||600,H=Math.max(190,Math.min(240,W*.38)),pl=14,pr=14,pt=34,pb=40,iw=W-pl-pr,ih=H-pt-pb;
+  const n=sc.length,mean=sc.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(sc.reduce((a,b)=>a+(b-mean)**2,0)/n)||60;
+  const h=Math.max(28,1.06*sd*n**-.2),xs=[];for(let x=0;x<=700;x+=5)xs.push(x);
+  const k=x=>sc.reduce((a,v)=>a+Math.exp(-.5*((x-v)/h)**2),0),ys=xs.map(k),mx=Math.max(...ys);
+  const X=v=>pl+v/700*iw,Y=d=>pt+ih-d/mx*ih;
+  const line=xs.map((x,i)=>`${i?'L':'M'}${X(x).toFixed(1)} ${Y(ys[i]).toFixed(1)}`).join('');
+  const yy=Y(k(s)),narrow=W<420;
+  fig.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution of today's scores with your score marked">
+  <defs><linearGradient id="fg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b2c" stop-opacity=".55"/><stop offset="1" stop-color="#ff6b2c" stop-opacity=".04"/></linearGradient>
+  <pattern id="wd" width="6" height="10" patternUnits="userSpaceOnUse"><rect width="6" height="10" fill="#c98b4f"/><rect width="1" height="10" fill="#b97c43"/></pattern></defs>
+  <path d="${line}L${X(700)} ${pt+ih}L${X(0)} ${pt+ih}Z" fill="url(#fg)"/>
+  <path d="${line}" fill="none" stroke="#ffb27a" stroke-width="2.5"/>
+  <rect x="${pl}" y="${pt+ih}" width="${iw}" height="8" fill="url(#wd)"/><rect x="${pl}" y="${pt+ih}" width="${iw}" height="1.5" fill="#f6ecd9"/>
+  ${[0,100,200,300,400,500,600,700].filter(v=>!narrow||v%200===0||v===700).map(v=>`<text x="${X(v)}" y="${pt+ih+26}" text-anchor="middle" fill="#b3a7c2" font-family="Silkscreen,monospace" font-size="11">${v}</text>`).join('')}
+  <line x1="${X(mean)}" x2="${X(mean)}" y1="${pt-4}" y2="${pt+ih}" stroke="#7fd6ff" stroke-dasharray="3 4" stroke-width="1.5"/>
+  <text x="${X(mean)}" y="${pt-10}" text-anchor="${mean>560?'end':mean<140?'start':'middle'}" fill="#7fd6ff" font-family="Silkscreen,monospace" font-size="11">AVG ${Math.round(mean)}</text>
+  <line x1="${X(s)}" x2="${X(s)}" y1="${yy}" y2="${pt+ih}" stroke="#ff6b2c" stroke-width="2"/>
+  ${BALL(X(s),yy-10,9)}
+  <text x="${X(s)}" y="${yy-26}" text-anchor="${s>620?'end':s<80?'start':'middle'}" fill="#f6ecd9" font-family="'Press Start 2P',monospace" font-size="10">YOU</text>
+  </svg>`}
+/* shot chart: a half-court with all seven of today's shots */
+function shotChart(res){
+  const P=(x,y)=>[x*10,52+y*10];
+  const dots=res.map((r,k)=>{
+    if(!r.t){const a=spotFor(3,k),[x,y]=P(a.x+1.5,a.y+3);return`<g stroke="#9a90a8" stroke-width="5" stroke-linecap="square"><path d="M${x-10} ${y-10}L${x+10} ${y+10}M${x+10} ${y-10}L${x-10} ${y+10}"/></g><text x="${x+15}" y="${y+6}" fill="#9a90a8" font-family="'Press Start 2P',monospace" font-size="16">${k+1}</text>`}
+    const a=spotFor(r.t,k),[x,y]=P(a.x,a.y);
+    return`<circle cx="${x}" cy="${y}" r="17" fill="${T[r.t].c}" stroke="#07040c" stroke-width="4"/><text x="${x}" y="${y+7}" text-anchor="middle" fill="#07040c" font-family="'Press Start 2P',monospace" font-size="17">${k+1}</text>`}).join('');
+  return`<svg viewBox="-6 -6 512 550" role="img" aria-label="Half-court chart of your seven shots">
+  <defs><pattern id="wd2" width="16" height="40" patternUnits="userSpaceOnUse"><rect width="16" height="40" fill="#c98b4f"/><rect width="3" height="40" fill="#bd7f45"/></pattern></defs>
+  <rect x="0" y="0" width="500" height="540" fill="url(#wd2)"/>
+  <rect x="170" y="0" width="160" height="190" fill="#2b52a3"/>
+  <g fill="none" stroke="#f6ecd9" stroke-width="4"><rect x="0" y="0" width="500" height="540"/><rect x="170" y="0" width="160" height="190"/><circle cx="250" cy="190" r="60"/>
+  <path d="M30 0V140A237.5 237.5 0 0 0 470 140V0"/><path d="M0 470H500"/><circle cx="250" cy="470" r="60"/></g>
+  <rect x="220" y="38" width="60" height="5" fill="#e9e3ff"/><circle cx="250" cy="52" r="9" fill="none" stroke="#ff6b2c" stroke-width="5"/>${dots}</svg>`}
 async function end(replay){
-  hud();const s=score(G.res),daily=G.mode==='daily',ft=Math.round(4+s/10);
+  hud();const s=score(G.res),daily=G.mode==='daily',ft=Math.round(Math.max(0,...G.res.map(r=>r.t?DIST[r.t]:0))),band=bandOf(s);
   if(daily&&!replay)ls.set('dr-'+today,{ps:G.ps.map(p=>p.id),res:G.res,s});
-  const share=`Deep Range ${daily?'Daily #'+dayNo:'Free play'} · ${s}/700 · ${ft} ft\n`+G.res.map(r=>r.t?T[r.t].n:'Airball').join(' · ');
-  endv.hidden=false;endv.classList.remove('fade');
+  const share=`Deep Range ${daily?'Daily #'+dayNo:'Free play'} · ${s}/700 · ${band.n}\n`+G.res.map(r=>r.t?T[r.t].n:'Airball').join(' · ');
+  endv.hidden=false;endv.classList.remove('fade');tween(S,'focus',Math.max(IDLE.focus,.24*H/ppf),700);
   endv.innerHTML=`<div class="card">
-   <div class="qn">${daily?'DAILY #'+dayNo:'FREE PLAY'} · FINAL</div>
-   <div><span class="total">${s}</span><span style="color:var(--mute)"> / 700 · ${ft} FT</span></div>
-   <div class="verdict">${s>=520?'Logo range. Unguardable.':s>=380?'Certified shooter.':s>=240?'Solid rotation player.':'Stay in the paint, rookie.'}</div>
-   <div id="stats" style="display:grid;gap:10px"><p style="margin:0;color:var(--mute)">${daily?'Loading today’s scoreboard…':'Free play doesn’t count toward the daily scoreboard.'}</p></div>
-   <table><thead><tr><th>#</th><th>Your answer</th><th class="r">Shot</th></tr></thead><tbody>
-   ${G.res.map((r,k)=>`<tr><td>${k+1}</td><td>${r.ans?esc(r.ans):'<span style="color:var(--mute)">—</span>'}<div class="q">${esc(G.ps[k].q)}</div></td><td class="r" style="color:${r.t?T[r.t].c:'#9a90a8'}">${r.t?T[r.t].n+' '+T[r.t].p:'Airball 0'}</td></tr>`).join('')}
-   </tbody></table>
+   <div class="ehead"><span class="tag2">DEEP RANGE</span><span class="qn">${daily?'DAILY #'+dayNo:'FREE PLAY'} · FINAL</span></div>
+   <div class="hero"><span class="total">${s}</span><span class="heroSub"><b style="color:${band.c}">${band.n.toUpperCase()}</b><br>deepest make ${ft} ft</span></div>
+   <section><h3 class="sh">Today’s field</h3><div class="field" id="field"><p class="mute">${daily?'Loading today’s scoreboard…':'Free play doesn’t count toward today’s field. Play the Daily to see where you stack up.'}</p></div><p class="beat" id="beat"></p></section>
+   <section><h3 class="sh">Shot chart <span>deeper = rarer</span></h3><div class="chartRow"><div class="mc">${shotChart(G.res)}</div>
+    <ol class="log">${G.res.map((r,k)=>`<li><span class="ln" style="background:${r.t?T[r.t].c:'#4a3a60'}">${k+1}</span><span class="la">${r.ans?esc(r.ans):'<span class="mute">—</span>'} <span class="lt" style="color:${r.t?T[r.t].c:'#9a90a8'}">${r.t?T[r.t].n+' +'+T[r.t].p:'Airball 0'}</span><small>${esc(G.ps[k].q)}</small></span></li>`).join('')}</ol></div></section>
+   <section><h3 class="sh">Scouting report</h3><ul class="bands">${BANDS.map(b=>`<li class="${b===band?'me':''}"><span class="bb" style="background:${b.c}"></span><span class="br" style="color:${b.c}">${b.hi===700?b.lo+'+':b.lo+'–'+b.hi}</span><span><b>${b.n}.</b> ${b.d}</span></li>`).join('')}</ul></section>
    <div class="row"><button class="btn" id="copy">COPY RESULT</button><button class="btn ghost" id="again">FREE PLAY</button><button class="btn ghost" id="homeB">HOME</button></div>
    <div class="note" id="cnote"></div></div>`;
-  const q=id=>endv.querySelector('#'+id);
+  const q=id=>endv.querySelector('#'+id);endv.scrollTop=0;
   q('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(share);q('cnote').textContent='Copied. Paste it in the group chat.'}catch(e){q('cnote').textContent=share}});
   q('again').addEventListener('click',()=>{endv.hidden=true;start('free')});
   q('homeB').addEventListener('click',intro);
   if(!daily)return;
   if(!replay&&await withTimeout(statsReady,10000))await withTimeout(Stats.submit(today,s).catch(()=>false),10000);
-  let sc=await todayScores();const box=q('stats');if(!box)return;
-  if(!sc){box.innerHTML='<p style="margin:0;color:var(--mute)">Today’s scoreboard can’t be reached right now.</p>';return}
+  let sc=await todayScores();const fig=q('field'),beat=q('beat');if(!fig)return;
+  if(!sc){fig.innerHTML='<p class="mute">Today’s scoreboard can’t be reached right now.</p>';return}
   if(!sc.length)sc=[s];
-  const n=sc.length,avg=Math.round(sc.reduce((a,b)=>a+b,0)/n),below=sc.filter(v=>v<s).length,ties=sc.filter(v=>v===s).length;
-  const pct=n>1?Math.round((below+(ties-1)/2)/(n-1)*100):100;
-  const bins=Array.from({length:7},(_,j)=>sc.filter(v=>Math.min(6,Math.floor(v/100))===j).length),mx=Math.max(...bins,1),you=Math.min(6,Math.floor(s/100));
-  box.innerHTML=`<div class="kpis"><div><b>${avg}</b><span>today’s average</span></div><div><b>${n>1?pct+'%':'FIRST'}</b><span>${n>1?'of players you beat':'no one else yet'}</span></div><div><b>${n}</b><span>player${n===1?'':'s'} today</span></div></div>
-  <div class="hist">${bins.map((c,j)=>`<div class="hb${j===you?' you':''}"><span>${j*100}–${j===6?700:j*100+99}</span><span class="bar"><i style="width:${c/mx*100}%"></i></span><span class="r">${c}</span></div>`).join('')}</div>`;
+  const n=sc.length,below=sc.filter(v=>v<s).length,ties=sc.filter(v=>v===s).length,pct=n>1?Math.round((below+(ties-1)/2)/(n-1)*100):100;
+  beat.innerHTML=n>1?`Better than <b>${pct}%</b> of today’s ${n} players`:`You’re the first one on the floor today`;
+  const draw=()=>drawField(fig,sc,s);draw();
+  const ro=new ResizeObserver(draw);ro.observe(fig);
 }
 intro();
 }
