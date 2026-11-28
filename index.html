@@ -9,7 +9,7 @@
 <script>
 /* Optional: to host this outside Claude with a shared scoreboard, paste your Supabase
    project URL and anon key here, e.g. {url:"https://xyz.supabase.co",key:"eyJ..."}. */
-window.DR_SUPABASE={url:"https://ovmjcsgszxbjnhnyghpu.supabase.co/rest/v1",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92bWpjc2dzenhiam5obnlnaHB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4OTA1NzEsImV4cCI6MjExMTQ2NjU3MX0.Z9f9deS_ag04Y0jonME2gGma6ORYhwB7LORsvV97zPg"};n;
+window.DR_SUPABASE=null;
 </script>
 <style>
 /* VOICE: arena PA announcer — punchy, quick, fun, no clutter
@@ -45,6 +45,9 @@ p{margin:0}
 .mute{color:var(--mute)}
 .num{font:400 15px/1 Anton,sans-serif;color:var(--ball);letter-spacing:.04em}
 .prompt{font:600 clamp(21px,2.4vw,26px)/1.25 Barlow,sans-serif;text-wrap:balance}
+.clock{display:flex;align-items:center;gap:12px}.clock .timer{flex:1}
+.secs{font:400 30px/1 Anton,sans-serif;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}.secs.low{color:#d12d2d}
+.field.shake{animation:shake .4s}
 .timer{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
 .timer div{height:100%;background:var(--ball);width:100%}
 .timer.low div{background:#d12d2d}
@@ -101,7 +104,7 @@ td.r,th.r{text-align:right;white-space:nowrap}
 footer{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;font-size:13px;color:var(--mute)}
 .shot{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){.shot,.ballm.miss{animation:none}.ballm,.rung,.timer div{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.shot,.ballm.miss,.field.shake{animation:none}.ballm,.rung,.timer div{transition:none!important}}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#court{max-height:36vh;margin:0 auto}.sb{margin-left:0}}
 @media(max-width:600px){table{font-size:13px}.top{padding-block:10px}.brand{font-size:26px}.meter{grid-template-columns:minmax(0,1fr)}.payoff{text-align:left}.payoff .ans{margin-left:0}}
 </style>
@@ -157,7 +160,7 @@ function match(p,raw){
   let best=99,bi=null,tie=false;
   p.m.forEach((i,key)=>{if(i<0||key.length<5)return;const d=lev(k,key);if(d<best){best=d;bi=i;tie=false}else if(d===best&&i!==bi)tie=true});
   const lim=k.length>=9?2:k.length>=5?1:0;
-  return best<=lim&&!tie?{s:'ok',i:bi}:{s:'no'};
+  return best<=lim&&!tie?{s:'ok',i:bi,f:true}:{s:'no'};
 }
 /* one shared dictionary of every name in the game plus decoys */
 const DICT=(()=>{const seen=new Map();
@@ -250,10 +253,10 @@ async function intro(){
   G=null;drawShots([]);board();
   const done=ls.get('dr-'+today);
   panel.innerHTML=`<h1>Go deep or go home</h1>
-  <p>Seven prompts, ${SECS} seconds each. Any correct answer scores, but the fewer people who'd think of it, the deeper your shot and the more points you get.</p>
+  <p>Seven prompts. You get 3 seconds to read each one, then ${SECS} seconds on the clock. Only an accepted answer counts. A wrong guess just costs you time, so keep shooting. The fewer people who'd think of your answer, the deeper the shot and the more points you get. Speed earns no bonus.</p>
   <ul class="tiers">${T.slice(1).map(t=>`<li><b>${t.n}</b><span class="mute">${t.p} pts</span></li>`).join('')}</ul>
   <div class="row">${done?`<button class="btn" id="seeDaily">See today's result</button>`:`<button class="btn" id="daily">Play Daily #${dayNo}</button>`}<button class="btn ghost" id="free">Free play</button></div>
-  <p class="mute" id="todayLine" style="font-size:14px">Spelling doesn't have to be perfect. Last names work when they're unique.</p>`;
+  <p class="mute" id="todayLine" style="font-size:14px">Close spellings get a “did you mean” check. When the clock hits zero, whatever's in the box gets judged.</p>`;
   panel.querySelector('#daily')?.addEventListener('click',()=>start('daily'));
   panel.querySelector('#seeDaily')?.addEventListener('click',()=>{G={mode:'daily',ps:done.ps.map(id=>P.find(p=>p.id===id)),res:done.res,i:N};end(true)});
   panel.querySelector('#free').addEventListener('click',()=>start('free'));
@@ -262,17 +265,17 @@ async function intro(){
 }
 function start(mode){G={mode,ps:pick(mode==='daily'?rng('deep-range-'+today):Math.random),res:[],i:0};ask()}
 function ask(){
-  board();drawShots(G.res);
-  const p=G.ps[G.i];let left=SECS*10,sel=-1,items=[];
+  board();drawShots(G.res);clearInterval(tick);
+  const p=G.ps[G.i];let sel=-1,items=[],pend=null,deadline=0,live=false;
   panel.innerHTML=`<div class="num">PROMPT ${G.i+1} OF ${N}</div>
   <label class="prompt" for="ans">${esc(p.q)}</label>
-  <div class="timer" id="tm"><div></div></div>
-  <form id="f" autocomplete="off"><div class="field"><input type="text" id="ans" autocapitalize="words" spellcheck="false" placeholder="Your answer" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list"><ul class="sug" id="sug" role="listbox"></ul></div><button class="btn">Shoot</button></form>
-  <div class="note" id="note"></div>
-  <button class="link" id="pass" type="button">Pass (airball)</button>`;
-  const inp=panel.querySelector('#ans'),ul=panel.querySelector('#sug'),bar=panel.querySelector('#tm div'),tm=panel.querySelector('#tm'),note=panel.querySelector('#note');
+  <div class="clock"><div class="timer" id="tm"><div></div></div><span class="secs" id="secs" aria-label="seconds left">${SECS}</span></div>
+  <form id="f" autocomplete="off"><div class="field" id="fld"><input type="text" id="ans" autocapitalize="words" spellcheck="false" placeholder="Read the prompt…" disabled role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list"><ul class="sug" id="sug" role="listbox"></ul></div><button class="btn" id="go" disabled>Shoot</button></form>
+  <div class="note" id="note" role="status"></div>`;
+  const $=id=>panel.querySelector('#'+id),inp=$('ans'),ul=$('sug'),bar=panel.querySelector('#tm div'),tm=$('tm'),secs=$('secs'),note=$('note'),fld=$('fld'),go=$('go');
   const paint=()=>{ul.innerHTML=items.map((n,j)=>`<li role="option" id="s${j}" aria-selected="${j===sel}">${esc(n)}</li>`).join('');inp.setAttribute('aria-expanded',items.length?'true':'false');inp.setAttribute('aria-activedescendant',sel>=0?'s'+sel:'')};
-  inp.addEventListener('input',()=>{note.textContent='';items=suggest(inp.value);sel=-1;paint()});
+  const say=(msg,bad)=>{note.textContent=msg;if(bad){fld.classList.remove('shake');void fld.offsetWidth;fld.classList.add('shake')}};
+  inp.addEventListener('input',()=>{note.textContent='';pend=null;items=suggest(inp.value);sel=-1;paint()});
   inp.addEventListener('keydown',e=>{
     if(!items.length)return;
     if(e.key==='ArrowDown'){e.preventDefault();sel=(sel+1)%items.length;paint()}
@@ -281,19 +284,29 @@ function ask(){
     else if(e.key==='Escape'){items=[];paint()}
     else if(e.key==='Enter'&&sel>=0){e.preventDefault();inp.value=items[sel];items=[];paint();submit()}});
   ul.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();inp.value=li.textContent;items=[];paint();submit()});
-  inp.focus();
-  clearInterval(tick);
-  tick=setInterval(()=>{left--;bar.style.width=(left/(SECS*10)*100)+'%';tm.classList.toggle('low',left<60);if(left<=0)resolve(p,null,'time')},100);
-  function submit(){const r=match(p,inp.value);
+  /* 3-second preview, then the 25-second clock */
+  [3,2,1].forEach((n,j)=>later(()=>{note.textContent=`Clock starts in ${n}…`},j*1000));
+  later(()=>{live=true;note.textContent='';inp.disabled=false;go.disabled=false;inp.placeholder='Your answer';inp.focus();
+    deadline=performance.now()+SECS*1000;
+    tick=setInterval(()=>{const rem=Math.max(0,deadline-performance.now());
+      secs.textContent=Math.ceil(rem/1000);bar.style.width=(rem/(SECS*1000)*100)+'%';
+      const low=rem<5000;tm.classList.toggle('low',low);secs.classList.toggle('low',low);
+      if(rem<=0)timeUp()},100)},3000);
+  function timeUp(){ /* whatever is in the box gets judged */
+    clearInterval(tick);live=false;const r=match(p,inp.value);
+    if(r.s==='ok')resolve(p,r.i,'ok');else resolve(p,null,'time',inp.value)}
+  function submit(){
+    if(!live)return;const r=match(p,inp.value);
     if(r.s==='empty')return;
-    if(r.s==='amb'){note.textContent='More than one fits. Add a first name or city.';inp.select();return}
-    if(r.s==='no')resolve(p,null,'wrong',inp.value);else resolve(p,r.i,'ok')}
-  panel.querySelector('#f').addEventListener('submit',e=>{e.preventDefault();submit()});
-  panel.querySelector('#pass').addEventListener('click',()=>resolve(p,null,'pass'));
+    if(r.s==='amb'){say('More than one fits. Add a first name or city.',true);inp.select();return}
+    if(r.s==='no'){say('Not an accepted answer. Try another.',true);inp.select();items=[];paint();return}
+    if(r.f&&pend!==norm(inp.value)){pend=norm(inp.value);say(`Did you mean ${p.e[r.i].n}? Press Enter again to confirm, or edit it.`);return}
+    resolve(p,r.i,'ok')}
+  $('f').addEventListener('submit',e=>{e.preventDefault();submit()});
 }
 function resolve(p,i,why,typed){
   clearInterval(tick);timers.forEach(clearTimeout);timers=[];
-  const r=why==='ok'?{pid:p.id,ans:p.e[i].n,t:p.e[i].t}:{pid:p.id,ans:why==='wrong'?String(typed):null,t:0,why};
+  const tx=String(typed||'').trim(),r=why==='ok'?{pid:p.id,ans:p.e[i].n,t:p.e[i].t}:{pid:p.id,ans:tx||null,t:0,why};
   const before=score(G.res);G.res.push(r);
   const k=G.i,last=k===N-1;
   panel.innerHTML=`<div class="num">PROMPT ${k+1} OF ${N}</div><p class="prompt">${esc(p.q)}</p>
@@ -304,7 +317,7 @@ function resolve(p,i,why,typed){
       <div class="ballm" id="bm"></div>
     </div>
     <div class="payoff"><div class="tier" id="tierName">&nbsp;</div><div class="pts" id="pts">+0</div>
-      <p class="ans">${r.t?esc(r.ans):why==='time'?'Shot clock ran out':why==='pass'?'You passed':`“${esc(r.ans)}” isn't an answer here`}</p></div>
+      <p class="ans">${r.t?esc(r.ans):r.ans?`Shot clock ran out. “${esc(r.ans)}” wasn't accepted`:'Shot clock ran out'}</p></div>
   </div>
   <div class="row"><button class="btn" id="next">${last?'See final score':'Next prompt'}</button></div>`;
   const rungs=[...panel.querySelectorAll('.rung')],bm=panel.querySelector('#bm'),pts=panel.querySelector('#pts'),tn=panel.querySelector('#tierName');
