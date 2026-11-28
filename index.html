@@ -1,30 +1,430 @@
-I'll redesign the whole game around an immersive arena scene, the way Krillion does its ocean. It'll have its own basketball look rather than copying Krillion's art. Here's the plan:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Range</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen&family=VT323&display=swap">
+<script>
+/* Optional: to host this outside Claude with a shared scoreboard, paste your Supabase
+   project URL and anon key here, e.g. {url:"https://xyz.supabase.co",key:"eyJ..."}. */
+window.DR_SUPABASE=null;
+</script>
+<style>
+/* VOICE: late-night arena, retro scoreboard energy, short shouty labels
+   IDEA: a pixel-art court seen from the rafters; rarer answers push you deeper down the floor
+   PICTURE: full-screen canvas arena with crowd, lights, your baller and every shot you take
+   COLOUR and TYPE: night arena ink, maple floor, blue paint, ball orange LED; Press Start 2P title, Silkscreen labels, VT323 text
+   LAYOUT: HUD strip on top, scene fills the screen, game dock pinned at the bottom */
+:root{color-scheme:dark;--ink:#f6ecd9;--mute:#b3a7c2;--night:#0f0a17;--panel:rgba(16,11,26,.94);--line:#f6ecd9;--ball:#ff6b2c;--ballDk:#b8401a;--paint:#2b52a3;--led:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--night);color:var(--ink);overflow:hidden}
+body{font:22px/1.25 VT323,ui-monospace,monospace}
+button,input{font:inherit}
+#cv{position:fixed;inset:0;width:100vw;height:100dvh;image-rendering:pixelated;display:block}
+.scan{position:fixed;inset:0;pointer-events:none;z-index:20;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.lbl{font-family:Silkscreen,VT323,monospace;letter-spacing:.08em;text-transform:uppercase}
+/* HUD */
+.hud{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:10px max(3vw,12px);background:linear-gradient(var(--night),rgba(15,10,23,.0))}
+.hud .tag{font:12px/1 'Press Start 2P',monospace;color:var(--led)}
+.sb{margin-left:auto;display:flex;gap:6px}
+.sb div{background:#07040c;border:2px solid #3a2d4d;padding:4px 10px 3px;text-align:center;min-width:76px}
+.sb small{display:block;font:11px/1.1 Silkscreen,monospace;color:var(--mute);letter-spacing:.1em}
+.sb b{font:400 16px/1.3 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 8px rgba(255,107,44,.7)}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:80px 16px 24px;text-align:center;overflow:auto;transition:opacity .5s}
+.overlay[hidden]{display:none}
+.overlay.fade{opacity:0;pointer-events:none}
+.home{background:radial-gradient(ellipse at 50% 35%,rgba(15,10,23,.25),rgba(15,10,23,.78) 70%)}
+.title{font:400 clamp(30px,8vw,84px)/1.05 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 18px rgba(255,107,44,.75),0 0 2px #fff;
+  -webkit-mask:radial-gradient(circle,#000 58%,transparent 62%) 0 0/clamp(4px,.75vw,7px) clamp(4px,.75vw,7px);mask:radial-gradient(circle,#000 58%,transparent 62%) 0 0/clamp(4px,.75vw,7px) clamp(4px,.75vw,7px);animation:buzz 4s infinite}
+@keyframes buzz{0%,92%,100%{opacity:1}93%{opacity:.55}95%{opacity:1}96%{opacity:.7}}
+.sub{font:clamp(12px,2.2vw,18px)/1.4 'Press Start 2P',monospace;color:#7fd6ff;letter-spacing:.3em;text-shadow:0 0 10px rgba(127,214,255,.6)}
+.tagline{color:var(--mute);font-size:22px;letter-spacing:.06em}
+.big{position:relative;width:min(560px,100%);height:72px;border:3px solid var(--ink);background:#130d20;color:var(--ink);font:16px/1 'Press Start 2P',monospace;letter-spacing:.2em;cursor:pointer;box-shadow:0 0 0 3px #130d20,0 0 24px rgba(255,107,44,.45),inset 0 -6px 0 rgba(255,255,255,.06)}
+.big:hover{background:var(--ball);color:#1a0d05}
+.minis{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;width:min(560px,100%)}
+.mini{height:44px;padding:0 16px;border:2px solid #4a3a60;background:#130d20;color:var(--ink);font-family:Silkscreen,monospace;font-size:14px;letter-spacing:.12em;cursor:pointer}
+.mini:hover{border-color:var(--ink)}
+.dayno{margin-right:auto;font-family:Silkscreen,monospace;font-size:14px;color:var(--mute);letter-spacing:.12em}
+.how{width:min(560px,100%);text-align:left;background:var(--panel);border:2px solid #4a3a60;padding:10px 14px}
+.how summary{list-style:none;cursor:pointer;font-family:Silkscreen,monospace;font-size:14px;letter-spacing:.12em;color:#7fd6ff}
+.how p{margin:8px 0}
+.tl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.tl li{display:flex;justify-content:space-between;gap:8px;padding:2px 8px;border-left:8px solid var(--c)}
+.fine{font-size:16px;color:var(--mute);max-width:560px}
+#todayLine{min-height:26px;color:#7fd6ff}
+/* banner */
+.banner{position:fixed;left:50%;top:22%;z-index:11;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0}
+.banner.show{animation:bann 1.9s ease-out forwards}
+.banner .bt{font:400 clamp(20px,5vw,46px)/1.1 'Press Start 2P',monospace;color:var(--c);text-shadow:4px 4px 0 #07040c,0 0 22px var(--c);white-space:nowrap}
+.banner .bp{font:400 clamp(16px,3.4vw,28px)/1.6 'Press Start 2P',monospace;color:var(--ink);text-shadow:3px 3px 0 #07040c}
+@keyframes bann{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+/* dock */
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:12;width:min(680px,calc(100% - 20px));background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #07040c,6px 6px 0 3px rgba(0,0,0,.45);padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px;animation:rise .35s ease-out}
+.dock[hidden]{display:none}
+@keyframes rise{from{transform:translate(-50%,30px);opacity:0}}
+.dq{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.qn{font:12px/1 'Press Start 2P',monospace;color:var(--led);letter-spacing:.1em}
+.secs{font:400 26px/1 'Press Start 2P',monospace;color:var(--ink);min-width:3ch;text-align:right}
+.secs.low{color:#ff4b4b;animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{opacity:.4}}
+.prompt{font-size:clamp(26px,3.6vw,32px);line-height:1.1;text-wrap:balance}
+.prompt.small{font-size:22px;color:var(--mute)}
+.timer{height:10px;background:#2a2138;border:2px solid #07040c}
+.timer div{height:100%;width:100%;background:var(--ball)}
+.timer.low div{background:#ff4b4b}
+form{display:flex;gap:8px}
+.field{flex:1;position:relative}
+input[type=text]{width:100%;height:54px;border:3px solid #4a3a60;background:#07040c;color:var(--ink);padding:0 14px;font-size:28px;border-radius:0}
+input[type=text]:focus{outline:none;border-color:var(--ball)}
+.btn{height:54px;padding:0 18px;border:3px solid var(--ink);background:var(--ball);color:#1a0d05;font:13px/1 'Press Start 2P',monospace;letter-spacing:.08em;cursor:pointer;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+.btn:hover{background:#ff8a52}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:#130d20;color:var(--ink);border-color:#4a3a60}
+.btn:focus-visible,.big:focus-visible,.mini:focus-visible{outline:3px solid #7fd6ff;outline-offset:2px}
+.sug{position:absolute;left:0;right:0;bottom:58px;z-index:5;margin:0;padding:3px;list-style:none;background:#07040c;border:3px solid #4a3a60}
+.sug:empty{display:none}
+.sug li{padding:6px 10px;cursor:pointer;font-size:24px}
+.sug li[aria-selected=true],.sug li:hover{background:#2a2138;color:var(--led)}
+.note{min-height:24px;font-size:22px;color:var(--led)}
+.field.shake{animation:shake .35s}
+@keyframes shake{20%{translate:-6px}40%{translate:6px}60%{translate:-4px}80%{translate:4px}}
+.res{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tierLed{font:400 clamp(16px,2.6vw,22px)/1.3 'Press Start 2P',monospace;color:var(--c);text-shadow:0 0 12px var(--c)}
+.ansl{font-size:24px;color:var(--ink)}
+.ptsBig{font:400 clamp(26px,4vw,36px)/1 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 14px rgba(255,107,44,.6)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+/* end card */
+.end{background:rgba(15,10,23,.72);justify-content:flex-start}
+.card{width:min(640px,100%);background:var(--panel);border:3px solid var(--line);box-shadow:0 0 0 3px #07040c;padding:18px;text-align:left;display:grid;gap:14px}
+.total{font:400 clamp(36px,8vw,64px)/1 'Press Start 2P',monospace;color:var(--led);text-shadow:0 0 18px rgba(255,107,44,.7)}
+.verdict{font:400 clamp(13px,2.4vw,18px)/1.4 'Press Start 2P',monospace}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 26px}
+.kpis b{display:block;font:400 18px/1.4 'Press Start 2P',monospace;color:#7fd6ff}
+.kpis span{font-size:18px;color:var(--mute)}
+.hist{display:grid;gap:3px}
+.hb{display:grid;grid-template-columns:5.6em minmax(0,1fr) 2.4em;gap:8px;align-items:center;font-size:18px;color:var(--mute)}
+.hb .bar{height:14px;background:#2a2138}.hb .bar i{display:block;height:100%;background:#6a5a84}
+.hb.you{color:var(--ink)}.hb.you .bar i{background:var(--ball)}
+.hb .r{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:20px}
+td,th{text-align:left;padding:6px 4px;border-bottom:2px dashed #3a2d4d;vertical-align:top}
+th{font:12px/1 Silkscreen,monospace;color:var(--mute);letter-spacing:.1em}
+td.r,th.r{text-align:right;white-space:nowrap}
+.q{font-size:17px;color:var(--mute)}
+@media(max-width:600px){body{font-size:20px}.hud .tag{display:none}.sb{margin:0 auto}.sb div{min-width:0;padding:4px 8px 3px}.sb b{font-size:13px}.dock{bottom:8px;padding:10px 12px}.btn{padding:0 12px;font-size:11px}input[type=text]{font-size:24px}.big{height:62px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.title,.secs.low,.field.shake,.dock,.banner.show{animation:none}.banner.show{opacity:1}}
+.how summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-hidden="true"></canvas>
+<div class="scan"></div>
+<header class="hud">
+  <span class="tag">DEEP RANGE</span>
+  <div class="sb" aria-live="polite"><div><small>Prompt</small><b id="hq">–/7</b></div><div><small>Points</small><b id="hp">000</b></div><div><small>Range</small><b id="hr">0 FT</b></div></div>
+</header>
+<div class="banner" id="banner"></div>
+<section class="overlay home" id="home">
+  <div class="title">DEEP RANGE</div>
+  <div class="sub">THE DAILY SHOOTAROUND</div>
+  <p class="tagline">7 prompts · 25 seconds each · rarer answers shoot deeper</p>
+  <p id="todayLine"></p>
+  <button class="big" id="startBtn">▶ TIP OFF ◀</button>
+  <div class="minis"><span class="dayno" id="dayno"></span><button class="mini" id="free">Free play ∞</button></div>
+  <details class="how"><summary>▸ HOW TO PLAY</summary>
+    <p>Each prompt has lots of right answers. Type one before the 25-second clock runs out. Wrong guesses get rejected and just cost you time, so keep shooting. Close spellings get a “did you mean” check, and whatever is in the box when the clock hits zero gets judged.</p>
+    <p>The fewer people who would think of your answer, the deeper it pushes you down the floor and the more it scores. Speed earns nothing extra.</p>
+    <ul class="tl" id="tiers"></ul>
+  </details>
+  <p class="fine">Fan-made game. Not affiliated with or endorsed by the NBA, its teams or Krillion. Answers current through the 2024–25 season. Rarity is set by hand from how familiar each answer is.</p>
+</section>
+<section class="dock" id="dock" hidden aria-live="polite"></section>
+<section class="overlay end" id="endv" hidden></section>
+<script>
+{
+const T=[null,{n:'Layup',p:10,c:'#ffe3b0'},{n:'Floater',p:25,c:'#ffc07a'},{n:'Mid-range',p:40,c:'#ff9a4d'},{n:'Three',p:60,c:'#ff6b2c'},{n:'Logo shot',p:80,c:'#ff4f8b'},{n:'Half-court heave',p:100,c:'#7fd6ff'}];
+const SECS=25,N=7,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const P=[
+{id:'champs',q:'Name a team that won the NBA title between 2000 and 2025',a:`Los Angeles Lakers|la lakers|1;Golden State Warriors|golden state,dubs|1;Miami Heat|miami|2;San Antonio Spurs|san antonio|2;Boston Celtics|boston|2;Cleveland Cavaliers|cleveland,cavs|3;Milwaukee Bucks|milwaukee|3;Toronto Raptors|toronto|3;Denver Nuggets|denver|4;Dallas Mavericks|dallas,mavs|4;Oklahoma City Thunder|okc,oklahoma city|4;Detroit Pistons|detroit|5`},
+{id:'mvp',q:'Name a regular-season MVP winner (1956–2025)',a:`LeBron James|lebron,bron|1;Michael Jordan|mj|1;Stephen Curry|steph,steph curry|1;Kobe Bryant|kobe|2;Nikola Jokic|jokic|2;Giannis Antetokounmpo|giannis|2;Magic Johnson|magic,earvin johnson|2;Larry Bird|bird|2;Kevin Durant|kd|2;Shaquille O'Neal|shaq|3;Tim Duncan|duncan|3;Kareem Abdul-Jabbar|kareem,lew alcindor|3;James Harden|harden|3;Russell Westbrook|westbrook,russ|3;Joel Embiid|embiid|3;Shai Gilgeous-Alexander|sga,shai,gilgeous alexander|3;Derrick Rose|d rose|3;Wilt Chamberlain|wilt|3;Bill Russell|bill russell|3;Dirk Nowitzki|dirk|3;Allen Iverson|iverson,ai|3;Steve Nash|nash|4;Kevin Garnett|kg|4;Karl Malone|karl malone|4;Hakeem Olajuwon|hakeem|4;Charles Barkley|barkley|4;David Robinson|david robinson|5;Moses Malone|moses,moses malone|5;Oscar Robertson|oscar|5;Julius Erving|dr j,erving|5;Bob Pettit|pettit|6;Bob Cousy|cousy|6;Wes Unseld|unseld|6;Willis Reed|reed|6;Dave Cowens|cowens|6;Bob McAdoo|mcadoo|6;Bill Walton|walton|6`},
+{id:'fmvp',q:'Name a Finals MVP (1969–2025)',a:`LeBron James|lebron|1;Michael Jordan|mj|1;Kobe Bryant|kobe|2;Stephen Curry|steph|2;Shaquille O'Neal|shaq|2;Tim Duncan|duncan|2;Magic Johnson|magic|3;Larry Bird|bird|3;Kawhi Leonard|kawhi|3;Kevin Durant|kd|3;Giannis Antetokounmpo|giannis|3;Nikola Jokic|jokic|3;Dirk Nowitzki|dirk|3;Dwyane Wade|wade,d wade|3;Shai Gilgeous-Alexander|sga,shai|4;Jaylen Brown|jaylen|4;Hakeem Olajuwon|hakeem|4;Andre Iguodala|iguodala,iggy|4;Tony Parker|parker|4;Paul Pierce|pierce|4;Kareem Abdul-Jabbar|kareem|4;Chauncey Billups|billups|4;Isiah Thomas|isiah|5;James Worthy|worthy|5;Moses Malone|moses|5;Wilt Chamberlain|wilt|5;Jerry West|west|5;Willis Reed|reed|5;Joe Dumars|dumars|5;John Havlicek|havlicek|5;Dennis Johnson|dj|6;Cedric Maxwell|maxwell|6;Rick Barry|barry|6;Bill Walton|walton|6;Wes Unseld|unseld|6;Jo Jo White|jojo white|6`},
+{id:'pick1',q:'Name a No. 1 overall draft pick (2000–2025)',a:`LeBron James|lebron|1;Victor Wembanyama|wemby,wembanyama|1;Zion Williamson|zion|2;Anthony Davis|ad|2;Cooper Flagg|flagg|2;Kyrie Irving|kyrie|2;Anthony Edwards|ant,ant edwards|2;Derrick Rose|d rose|3;Yao Ming|yao|3;Cade Cunningham|cade|3;Paolo Banchero|paolo|3;Karl-Anthony Towns|kat|3;Ben Simmons|simmons|3;Blake Griffin|blake|3;John Wall|wall|4;Dwight Howard|dwight|4;Andrew Wiggins|wiggins|4;Deandre Ayton|ayton|4;Markelle Fultz|fultz|4;Greg Oden|oden|4;Anthony Bennett|bennett|5;Kwame Brown|kwame|5;Zaccharie Risacher|risacher|5;Andrea Bargnani|bargnani|6;Andrew Bogut|bogut|6;Kenyon Martin|kenyon|6`},
+{id:'roy',q:'Name a Rookie of the Year (2000–2025)',a:`LeBron James|lebron|1;Luka Doncic|luka|1;Victor Wembanyama|wemby|1;Kevin Durant|kd|2;Ja Morant|ja|2;LaMelo Ball|lamelo,melo ball|2;Derrick Rose|d rose|2;Kyrie Irving|kyrie|2;Blake Griffin|blake|3;Damian Lillard|dame,lillard|3;Chris Paul|cp3|3;Paolo Banchero|paolo|3;Ben Simmons|simmons|3;Karl-Anthony Towns|kat|3;Andrew Wiggins|wiggins|4;Scottie Barnes|barnes|4;Pau Gasol|pau|4;Stephon Castle|castle|4;Amare Stoudemire|amare,stat|4;Brandon Roy|b roy|5;Tyreke Evans|tyreke|5;Malcolm Brogdon|brogdon|5;Michael Carter-Williams|mcw|5;Emeka Okafor|okafor|6;Mike Miller|mike miller|6;Elton Brand|brand|6;Steve Francis|francis,stevie franchise|6`},
+{id:'dpoy',q:'Name a Defensive Player of the Year (1983–2025)',a:`Rudy Gobert|gobert|1;Giannis Antetokounmpo|giannis|2;Draymond Green|draymond|2;Kawhi Leonard|kawhi|2;Dwight Howard|dwight|2;Ben Wallace|big ben|2;Dennis Rodman|rodman|3;Dikembe Mutombo|mutombo,deke|3;Hakeem Olajuwon|hakeem|3;Michael Jordan|mj|3;Kevin Garnett|kg|3;Marcus Smart|smart|3;Evan Mobley|mobley|3;Jaren Jackson Jr.|jjj,jaren jackson|3;Gary Payton|the glove|4;Alonzo Mourning|zo,mourning|4;David Robinson|the admiral|4;Metta World Peace|ron artest,artest,metta|4;Joakim Noah|noah|4;Marc Gasol|marc|4;Tyson Chandler|chandler|4;Marcus Camby|camby|5;Mark Eaton|eaton|6;Sidney Moncrief|moncrief|6;Alvin Robertson|alvin robertson|6;Michael Cooper|cooper|6`},
+{id:'coach',q:'Name a head coach who won an NBA title (1980–2025)',a:`Phil Jackson|phil|1;Gregg Popovich|pop,popovich|1;Steve Kerr|kerr|1;Pat Riley|riley|2;Erik Spoelstra|spo,spoelstra|2;Doc Rivers|doc|3;Tyronn Lue|ty lue,lue|3;Joe Mazzulla|mazzulla|3;Nick Nurse|nurse|4;Mike Budenholzer|bud,budenholzer|4;Michael Malone|malone|4;Frank Vogel|vogel|4;Rick Carlisle|carlisle|4;Chuck Daly|daly|4;Rudy Tomjanovich|rudy t,tomjanovich|4;Larry Brown|larry brown|5;Mark Daigneault|daigneault|5;K.C. Jones|kc jones|6;Billy Cunningham|cunningham|6;Bill Fitch|fitch|6;Paul Westhead|westhead|6`},
+{id:'oldname',q:'Name a former NBA franchise name (a team that moved or renamed)',a:`Seattle SuperSonics|sonics,supersonics,seattle|1;New Jersey Nets|nj nets|2;Charlotte Bobcats|bobcats|2;Vancouver Grizzlies|vancouver|2;New Orleans Hornets|no hornets|3;Washington Bullets|bullets|3;Minneapolis Lakers|minneapolis|3;Kansas City Kings|kc kings|4;San Diego Clippers|sd clippers|4;Buffalo Braves|braves,buffalo|4;New Orleans Jazz|no jazz|4;St. Louis Hawks|saint louis hawks,stl hawks|4;San Francisco Warriors|sf warriors|4;New York Nets|ny nets|4;Philadelphia Warriors|philly warriors|5;Syracuse Nationals|nationals,syracuse,nats|5;Cincinnati Royals|cincinnati|5;San Diego Rockets|sd rockets|5;Baltimore Bullets|baltimore|5;Rochester Royals|rochester|6;Fort Wayne Pistons|ft wayne pistons,fort wayne|6;Milwaukee Hawks|milwaukee hawks|6;Tri-Cities Blackhawks|blackhawks,tri cities|6;Chicago Zephyrs|zephyrs|6;Chicago Packers|packers|6;Capital Bullets|capital bullets|6;Kansas City-Omaha Kings|kc omaha kings|6;New Orleans/Oklahoma City Hornets|no okc hornets|6`},
+{id:'thirtyk',q:'Name a player with 30,000+ career points (through 2025)',a:`LeBron James|lebron|1;Kareem Abdul-Jabbar|kareem|1;Kobe Bryant|kobe|1;Michael Jordan|mj|1;Karl Malone|mailman|2;Kevin Durant|kd|2;Dirk Nowitzki|dirk|2;Wilt Chamberlain|wilt|3;Shaquille O'Neal|shaq|3;Carmelo Anthony|melo,carmelo|3`},
+{id:'teams',q:'Name a current NBA team',a:`Los Angeles Lakers|la lakers|1;Golden State Warriors|golden state|1;Boston Celtics|boston|1;Chicago Bulls|chicago|1;New York Knicks|knicks,ny knicks|2;Miami Heat|miami|2;San Antonio Spurs|san antonio|2;Philadelphia 76ers|sixers,76ers,philly,philadelphia|2;Dallas Mavericks|mavs,dallas|2;Brooklyn Nets|brooklyn|3;Cleveland Cavaliers|cavs,cleveland|3;Houston Rockets|houston|3;Milwaukee Bucks|milwaukee|3;Phoenix Suns|phoenix|3;Los Angeles Clippers|la clippers|3;Denver Nuggets|denver|3;Oklahoma City Thunder|okc|3;Toronto Raptors|toronto|3;Atlanta Hawks|atlanta|4;Detroit Pistons|detroit|4;Orlando Magic|orlando|4;Minnesota Timberwolves|wolves,minnesota|4;Portland Trail Blazers|blazers,trail blazers,portland|4;Utah Jazz|utah|5;Indiana Pacers|indiana|5;Washington Wizards|washington|5;Sacramento Kings|sacramento|5;Memphis Grizzlies|memphis|5;Charlotte Hornets|charlotte|6;New Orleans Pelicans|pels,new orleans|6`},
+{id:'dream',q:'Name a player from the 1992 Olympic Dream Team',a:`Michael Jordan|mj|1;Magic Johnson|magic|1;Larry Bird|bird|2;Charles Barkley|barkley,chuck|3;Scottie Pippen|pippen|3;Karl Malone|karl malone,mailman|4;John Stockton|stockton|4;Patrick Ewing|ewing|4;David Robinson|admiral|5;Clyde Drexler|drexler,clyde|5;Chris Mullin|mullin|6;Christian Laettner|laettner|6`},
+{id:'sixth',q:'Name a Sixth Man of the Year (2000–2025)',a:`James Harden|harden|1;Lou Williams|lou will|2;Jamal Crawford|crawford|2;Manu Ginobili|manu|2;Tyler Herro|herro|3;Jordan Clarkson|clarkson|3;J.R. Smith|jr smith|3;Lamar Odom|odom|3;Eric Gordon|eric gordon|4;Montrezl Harrell|harrell,trez|4;Jason Terry|jet,terry|4;Ben Gordon|ben gordon|4;Malcolm Brogdon|brogdon|4;Payton Pritchard|pritchard|4;Naz Reid|naz|4;Leandro Barbosa|barbosa|5;Mike Miller|mike miller|5;Antawn Jamison|jamison|5;Bobby Jackson|bobby jackson|6;Corliss Williamson|corliss|6;Aaron McKie|mckie|6;Rodney Rogers|rogers|6`}
+];
+/* names that are not answers to any prompt, so suggestions never give away what's correct */
+const DECOYS=`Chris Bosh;Paul George;Jimmy Butler;Jayson Tatum;Devin Booker;Donovan Mitchell;Trae Young;Vince Carter;Tracy McGrady;Ray Allen;Reggie Miller;Klay Thompson;Kyle Lowry;DeMar DeRozan;Bradley Beal;Zach LaVine;Jrue Holiday;Tyrese Haliburton;Jalen Brunson;Bam Adebayo;Domantas Sabonis;Pascal Siakam;Kristaps Porzingis;Al Horford;Rajon Rondo;Tony Allen;Patrick Beverley;Robert Horry;Derek Fisher;Kevin Love;Kemba Walker;Gordon Hayward;Mike Conley;Rasheed Wallace;Grant Hill;Penny Hardaway;Chris Webber;Tim Hardaway;Dominique Wilkins;Pete Maravich;George Mikan;Elgin Baylor;Kevin McHale;Robert Parish;Kyle Korver;Chet Holmgren;Jalen Williams;Tyrese Maxey;Jamal Murray;Michael Porter Jr.;Aaron Gordon;De'Aaron Fox;Darius Garland;Jalen Green;Alperen Sengun;Brandon Ingram;CJ McCollum;Zach Randolph;Jason Kidd;Jerry Sloan;Don Nelson;Mike D'Antoni;George Karl;Tom Thibodeau;JJ Redick;Ime Udoka;Monty Williams;Scottie Pippen Jr.;Bronny James;Amen Thompson;Jabari Smith Jr.;Jalen Duren;Josh Giddey;Nikola Vucevic;Lauri Markkanen;Dejounte Murray;Fred VanVleet;Khris Middleton;Brook Lopez;Steven Adams;Clint Capela;Jusuf Nurkic;Seattle Storm;Las Vegas Aces;Kansas City Chiefs;Baltimore Orioles`.split(';');
+/* ---------- matching ---------- */
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[-/]/g,' ').replace(/[^a-z0-9 ]/g,'').replace(/\b(jr|sr|ii|iii|the)\b/g,'').replace(/\s+/g,' ').trim();
+for(const p of P){
+  p.e=p.a.split(';').map(x=>{const[n,al,t]=x.split('|');return{n:n.trim(),k:norm(n),al:al?al.split(',').map(norm).filter(Boolean):[],t:+t}});
+  const m=new Map(),add=(k,i)=>{if(!k)return;if(m.has(k)&&m.get(k)!==i)m.set(k,-1);else m.set(k,i)};
+  p.e.forEach((e,i)=>{add(e.k,i);e.al.forEach(a=>add(a,i))});
+  const last=new Map();p.e.forEach((e,i)=>{const w=e.k.split(' ');if(w.length>1){const l=w[w.length-1];if(l.length>=4)last.set(l,last.has(l)?-1:i)}});
+  last.forEach((i,l)=>{if(!m.has(l))m.set(l,i)});
+  p.m=m;
+}
+const lev=(a,b)=>{const d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let pr=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=t}}return d[b.length]};
+function match(p,raw){
+  const k=norm(raw);if(!k)return{s:'empty'};
+  if(p.m.has(k)){const i=p.m.get(k);return i<0?{s:'amb'}:{s:'ok',i}}
+  let best=99,bi=null,tie=false;
+  p.m.forEach((i,key)=>{if(i<0||key.length<5)return;const d=lev(k,key);if(d<best){best=d;bi=i;tie=false}else if(d===best&&i!==bi)tie=true});
+  const lim=k.length>=9?2:k.length>=5?1:0;
+  return best<=lim&&!tie?{s:'ok',i:bi,f:true}:{s:'no'};
+}
+/* one shared dictionary of every name in the game plus decoys */
+const DICT=(()=>{const seen=new Map();
+  const put=(n,als)=>{const k=norm(n);if(!k)return;const d=seen.get(k)||{n,k,w:k.split(' '),al:new Set()};als.forEach(a=>d.al.add(a));seen.set(k,d)};
+  P.forEach(p=>p.e.forEach(e=>put(e.n,e.al)));DECOYS.forEach(n=>put(n,[]));
+  return[...seen.values()].map(d=>({...d,al:[...d.al]}))})();
+/* suggest only when the typed text is already close to a real name */
+function suggest(raw){
+  const q=norm(raw);if(q.length<3)return[];
+  const out=[];
+  for(const d of DICT){
+    let s=99;const lim=q.length>=9?2:q.length>=5?1:0;
+    const wm=t=>d.w.some(w=>(w.startsWith(t)&&t.length>=Math.max(3,Math.ceil(w.length*.6)))||(t.length>=4&&w.length>=4&&lev(t,w)<=1));
+    if(d.k===q||d.al.includes(q))s=0;
+    else if(d.k.startsWith(q)&&q.length>=Math.max(3,Math.ceil(d.k.length*.45)))s=1;
+    else if(q.split(' ').every(wm))s=2;
+    else if(lim&&(lev(q,d.k)<=lim||d.al.some(a=>a.length>=5&&lev(q,a)<=lim)))s=3;
+    if(s<99)out.push({n:d.n,s});
+  }
+  return out.sort((a,b)=>a.s-b.s||a.n.length-b.n.length).slice(0,4).map(x=>x.n);
+}
+/* ---------- daily scoreboard (shared) ---------- */
+const okScore=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=700;
+const Stats={mode:null,db:null,me:null,mine:{},
+  async init(){
+    const sb=window.DR_SUPABASE;
+    if(sb&&typeof sb.url==='string'&&sb.url.startsWith('https://')&&sb.key){this.mode='sb';this.sb=sb;return true}
+    try{const db=await claude.use('db');if(!db)return false;const u=await claude.use('user');
+      this.db=db;this.me=u?await u.id():null;this.mode='db';
+      if(this.me){const d=await db.doc('scores/'+this.me).get();const x=d.exists?d.data()?.d:null;if(x&&typeof x==='object')this.mine={...x}}
+      return true}catch(e){return false}},
+  async today(day){
+    if(this.mode==='sb'){const r=await fetch(`${this.sb.url}/rest/v1/scores?day=eq.${day}&select=score&limit=10000`,{headers:{apikey:this.sb.key,Authorization:'Bearer '+this.sb.key}});
+      if(!r.ok)throw 0;return(await r.json()).map(x=>x.score).filter(okScore)}
+    if(this.mode==='db'){const snap=await this.db.collection('scores').limit(1000).get();
+      return snap.docs.map(d=>{const x=d.data()?.d;return x&&typeof x==='object'?x[day]:undefined}).filter(okScore)}
+    return null},
+  async submit(day,score){
+    if(this.mode==='sb'){await fetch(`${this.sb.url}/rest/v1/scores`,{method:'POST',headers:{apikey:this.sb.key,Authorization:'Bearer '+this.sb.key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({day,score})});return true}
+    if(this.mode==='db'&&this.me&&this.mine[day]==null){this.mine[day]=score;try{await this.db.doc('scores/'+this.me).set({d:{...this.mine}});return true}catch(e){return false}}
+    return false}
+};
+const statsReady=Stats.init().catch(()=>false);
+function withTimeout(pr,ms){return Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))])}
+async function todayScores(){if(!await withTimeout(statsReady,10000))return null;try{return await withTimeout(Stats.today(today),10000)}catch(e){return null}}
+/* ---------- storage ---------- */
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const today=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+const dayNo=Math.floor((new Date(today+'T12:00')-new Date('2026-11-28T12:00'))/864e5)+1;
+function rng(seed){let h=1779033703;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),3432918353),h=h<<13|h>>>19;return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function pick(r){const a=[...P];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,N)}
 
-- **The arena is the backdrop:** a full-screen pixel-art court seen from above, with stands full of fans and camera flashes.
-- **A start animation:** on Tip Off, the arena lights flicker on, the camera swoops down the court to your player under the rim, and the first prompt starts right away with no countdown.
-- **Your range is the depth:** every accepted answer makes your player backpedal down the court, farther for rarer answers, then shoot from there while the camera follows the ball to the rim. Over the 7 prompts you can end up at the far three-point line.
-- **A retro look:** an LED scoreboard title, pixel fonts, scanlines, and a game-style answer box at the bottom of the screen.
-
-The camera now follows the ball to the rim, and the crowd looks like an actual arena. One small fix, a doubled arrow on "How to play", then I'll publish.
-
-I redesigned Deep Range as a full-screen pixel-art arena with a tip-off animation, and the countdown is gone. I played it through at desktop and phone sizes with no errors. The Claude version is already updated.
-
-**What changed:**
-- **The arena fills the screen:** a pixel-art court seen from above, with blue paint, two hoops, stands with rows of fans, aisles, and camera flashes.
-- **Home screen:** a glowing LED-scoreboard "DEEP RANGE" title that buzzes now and then, over a dimmed arena. There's one big **▶ TIP OFF ◀** button.
-- **Tip-off animation:** the arena lights flicker on and a "TIP OFF" banner pops. The camera swoops from center court down to your player under the rim, and the first prompt starts straight away with no countdown.
-- **Your range is the depth:** each accepted answer flashes its tier as a big banner, like "HALF-COURT HEAVE +100". Your player backpedals down the floor, farther for rarer answers. Then they shoot, the camera follows the ball up to the rim, the rim flashes on the make, and the camera drops back down to where you're standing. A perfect run ends you at the far three-point line, about 74 ft from the rim.
-- **Your shot chart builds up:** each made shot leaves a colored dot on the floor where you shot from.
-- **Scoreboard at the top:** Prompt, Points and Range (feet from the rim), updating live.
-- **Answer box:** a retro game box pinned to the bottom with a 25-second LED timer that blinks red under 5 seconds. Wrong guesses still shake and get rejected, and "did you mean" works the same.
-
-My test browser couldn't download the pixel fonts, so the text in my screenshots was a plain fallback. On your site and in Claude, the scoreboard and title will show in the blocky pixel fonts.
-
-**To update your GitHub site:**
-1. Download the new `index.html` from the file card I just sent.
-2. Open it in your editor. Near the top, replace `window.DR_SUPABASE=null;` with your Supabase line from before.
-3. Save the file.
-4. In your `deep-range` repo, click **Add file → Upload files**, drag in the file, and click **Commit changes**.
-5. Wait for the green check in the **Actions** tab, then hard-refresh with Ctrl+Shift+R.
-
-If you want more, I can add crowd sound effects and a swish sound, or a short replay of all 7 shots on the final screen.
+/* ================= the arena scene ================= */
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+let W=0,H=0,ppf=3,ox=0,cam=0;
+function size(){const PX=innerWidth<600?3:4;W=Math.ceil(innerWidth/PX);H=Math.ceil(innerHeight/PX);cv.width=W;cv.height=H;const cw=Math.round(Math.min(W*.8,170));ppf=cw/50;ox=Math.round((W-cw)/2)}
+size();addEventListener('resize',size);
+const S={focus:42,lights:0,player:4,x:25,shots:[],ball:null,walking:false,flash:0};
+const tweens=[],ease=u=>u<.5?4*u*u*u:1-(-2*u+2)**3/2;
+function tween(o,k,to,dur,f=ease){return new Promise(res=>{if(RM||dur<=0){o[k]=to;res();return}tweens.push({o,k,from:o[k],to,dur,t0:performance.now(),f,res})})}
+const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
+const hash=(a,b)=>{let h=Math.imul(a,374761393)+Math.imul(b,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const CROWD=['#e85d75','#4ec9b0','#f2c14e','#7b8cde','#f6ecd9','#ff6b2c','#9b5de5','#2ec4b6','#c9a27e','#5b3a29'];
+const L='#f6ecd9';
+function px(x,y,w,h,c){cx.fillStyle=c;cx.fillRect(Math.round(x),Math.round(y),w,h)}
+const SX=f=>ox+f*ppf,SY=f=>(f-cam)*ppf;
+function hl(x1,x2,y,c){px(SX(x1),SY(y),Math.max(1,(x2-x1)*ppf),1,c)}
+function vl(x,y1,y2,c){px(SX(x),SY(y1),1,Math.max(1,(y2-y1)*ppf),c)}
+function arc(cf,yf,r,a0,a1,c,flip){const n=Math.ceil(r*ppf*Math.abs(a1-a0))+2;for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;px(SX(cf+Math.sin(a)*r),SY(yf+(flip?-1:1)*Math.cos(a)*r),1,1,c)}}
+function hoop(y,dir,flash){
+  px(SX(22),SY(y-dir*1.2),6*ppf,2,'#e9e3ff');
+  const rx=SX(25),ry=SY(y);px(rx-2,ry-2,5,5,'#ff6b2c');px(rx-1,ry-1,3,3,flash?'#fff':'#3a1d12');
+  if(flash)for(let i=0;i<8;i++){const a=i*Math.PI/4+flash*3;px(rx+Math.cos(a)*(6+(1-flash)*8),ry+Math.sin(a)*(6+(1-flash)*8),1,1,'#fff')}}
+const SPRITE=['..HHH..','..HHH..','.JJJJJ.','JJJJJJJ','H.JJJ.H','..SSS..','..L.L..','..L.L..'],SC={H:'#8d5a3b',J:'#ff6b2c',S:'#1d1630',L:'#8d5a3b'};
+function player(now){
+  const bx=SX(S.x)-3,by=SY(S.player)-4,step=S.walking?Math.floor(now/110)%2:0;
+  cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(Math.round(bx),Math.round(by+7),7,2);
+  SPRITE.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='.')return;let yy=j;if(ch==='L'&&step&&(i===2?j===7:j===6))return;px(bx+i,by+yy,1,1,SC[ch])}));
+  if(!S.ball){const b=Math.abs(Math.sin(now/170))*3;px(bx+7,by+5-b,2,2,'#ff8a3d');px(bx+7,by+5-b,1,1,'#ffd0b0')}}
+function ball(){const b=S.ball,t=b.t,x=b.x0+(b.x1-b.x0)*t,y=b.y0+(b.y1-b.y0)*t,h=Math.sin(Math.PI*t)*b.h,s=2+Math.round(Math.sin(Math.PI*t)*2);
+  cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(Math.round(SX(x)),Math.round(SY(y)),2,1);
+  px(SX(x)-s/2,SY(y)-h-s/2,s,s,'#ff8a3d');px(SX(x)-s/2,SY(y)-h-s/2,1,1,'#ffd0b0')}
+function draw(now){
+  cam=S.focus-(H*.34)/ppf;
+  px(0,0,W,H,'#120c18');
+  const fx0=SX(-4),fx1=SX(54),fy0=SY(-10),fy1=SY(99);
+  const r0=Math.floor(cam*ppf/3)-1,rows=Math.ceil(H/3)+3;
+  for(let r=r0;r<r0+rows;r++){const y=r*3-cam*ppf;
+    for(let c=0;c*3<W;c++){const x=c*3;if(x+2>=fx0&&x<=fx1&&y+2>=fy0&&y<=fy1)continue;
+      if(c%14===0){px(x,y,3,3,r%2?'#1a1225':'#221830');continue}
+      if(r%2===0){px(x,y+1,3,2,'#2a1f3c');continue}
+      const h=hash(r,c);if(h<.28)continue;let col=CROWD[Math.floor(h*977)%CROWD.length];
+      if(h>.985&&Math.sin(now/60+c*13+r*7)>.8)col='#ffffff';
+      const bob=(h>.9&&Math.sin(now/200+c)>.5)?-1:0;px(x,y+bob,2,2,col)}}
+  px(fx0,fy0,fx1-fx0,fy1-fy0,'#5e3a1f');
+  const c0=SX(0),cw=50*ppf;px(c0,SY(-5),cw,94*ppf,'#c98b4f');
+  for(let x=0;x<cw;x+=3)px(c0+x,SY(-5),1,94*ppf,'#bd7f45');
+  px(SX(17),SY(-5),16*ppf,19*ppf,'#2b52a3');px(SX(17),SY(70),16*ppf,19*ppf,'#2b52a3');
+  hl(0,50,-5,L);hl(0,50,89,L);vl(0,-5,89,L);vl(50,-5,89,L);hl(0,50,42,L);
+  vl(17,-5,14,L);vl(33,-5,14,L);hl(17,33,14,L);vl(17,70,89,L);vl(33,70,89,L);hl(17,33,70,L);
+  arc(25,14,6,0,Math.PI*2,L);arc(25,70,6,0,Math.PI*2,L);arc(25,42,6,0,Math.PI*2,L);arc(25,42,2.2,0,Math.PI*2,'#ff6b2c');
+  const tm=Math.asin(22/23.75);vl(3,-5,9,L);vl(47,-5,9,L);arc(25,0,23.75,-tm,tm,L);vl(3,75,89,L);vl(47,75,89,L);arc(25,84,23.75,-tm,tm,L,true);
+  hoop(0,1,S.flash);hoop(84,-1,0);
+  for(const s of S.shots){px(SX(s.x)-1,SY(s.y)-1,3,3,'#1b1220');px(SX(s.x)-1,SY(s.y)-1,2,2,s.c)}
+  player(now);if(S.ball)ball();
+  /* arena lighting: a spotlight that follows your baller */
+  const g=cx.createRadialGradient(SX(S.x),SY(S.player),6,SX(S.x),SY(S.player),Math.max(W,H)*.75);
+  const dark=1-S.lights;g.addColorStop(0,`rgba(9,5,16,${(dark*.9).toFixed(3)})`);g.addColorStop(.35,`rgba(9,5,16,${(.12+dark*.8).toFixed(3)})`);g.addColorStop(1,`rgba(9,5,16,${Math.min(.95,.62+dark*.35).toFixed(3)})`);
+  cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+const hr=document.getElementById('hr');let lastR='';
+function loop(now){
+  for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i],u=Math.min(1,(now-tw.t0)/tw.dur);tw.o[tw.k]=tw.from+(tw.to-tw.from)*tw.f(u);if(u>=1){tweens.splice(i,1);tw.res()}}
+  if(S.flash>0)S.flash=Math.max(0,S.flash-.03);
+  draw(now);const rr=Math.round(S.player)+' FT';if(rr!==lastR){hr.textContent=rr;lastR=rr}
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+async function flicker(to){for(const v of[.7,.1,.85,.25,to]){S.lights=v;await wait(70+Math.random()*60)}}
+async function shoot(make){
+  const x0=S.x+.8,y0=S.player-.4,x1=make?25:S.x+(S.x<25?2.5:-2.5),y1=make?0:Math.max(1.2,S.player*.5);
+  S.ball={x0,y0,x1,y1,t:0,h:make?10+Math.min(44,S.player*.6):6};
+  const dur=make?650+S.player*9:650,home=S.player,vis=H/ppf,hoopF=.18*vis;
+  const pan=make&&(S.focus-.34*vis)>-3;
+  await Promise.all([tween(S.ball,'t',1,dur,u=>u),pan?tween(S,'focus',hoopF,dur):null]);
+  S.ball=null;if(make)S.flash=1;
+  if(pan){await wait(260);await tween(S,'focus',home,650)}}
+/* ================= the game ================= */
+const $=id=>document.getElementById(id),home=$('home'),dock=$('dock'),endv=$('endv'),banner=$('banner'),hq=$('hq'),hp=$('hp');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let G=null,tick=null,busy=false;
+const score=r=>r.reduce((s,x)=>s+(x.t?T[x.t].p:0),0);
+const XS=[25,18,32,21,30,15,35];
+function hud(pts){hq.textContent=G?`${Math.min(G.i+1,N)}/${N}`:'–/7';hp.textContent=String(pts??(G?score(G.res):0)).padStart(3,'0')}
+function showBanner(t,sub,c){banner.style.setProperty('--c',c);banner.innerHTML=`<div class="bt">${esc(t)}</div>${sub?`<div class="bp">${esc(sub)}</div>`:''}`;banner.classList.remove('show');void banner.offsetWidth;banner.classList.add('show')}
+$('tiers').innerHTML=T.slice(1).map(t=>`<li style="--c:${t.c}"><span>${t.n}</span><span>${t.p} pts</span></li>`).join('')+`<li style="--c:#6a5a84"><span>Airball</span><span>0 pts</span></li>`;
+$('dayno').textContent=`Daily #${dayNo}`;
+async function intro(){
+  G=null;hud();dock.hidden=true;endv.hidden=true;home.hidden=false;home.classList.remove('fade');
+  S.shots=[];S.ball=null;S.x=25;
+  tween(S,'focus',42,900);tween(S,'player',4,900);flicker(.35);
+  const done=ls.get('dr-'+today),b=$('startBtn');
+  b.textContent=done?'▶ SEE TODAY’S RESULT ◀':'▶ TIP OFF ◀';
+  b.onclick=()=>{if(done){G={mode:'daily',ps:done.ps.map(id=>P.find(p=>p.id===id)),res:done.res,i:N};home.hidden=true;replayShots();end(true)}else start('daily')};
+  const sc=await todayScores(),line=$('todayLine');
+  line.textContent=sc&&sc.length?`${sc.length} playing today · average ${Math.round(sc.reduce((a,b)=>a+b,0)/sc.length)}`:'';
+}
+$('free').addEventListener('click',()=>start('free'));
+function replayShots(){let s=0;S.shots=[];G.res.forEach((r,k)=>{if(r.t){s+=T[r.t].p;S.shots.push({x:XS[k],y:4+s/10,c:T[r.t].c})}});S.player=4+s/10;S.focus=S.player;S.x=XS[Math.max(0,G.res.length-1)];S.lights=1}
+async function start(mode){
+  if(busy)return;busy=true;
+  G={mode,ps:pick(mode==='daily'?rng('deep-range-'+today):Math.random),res:[],i:0};
+  S.shots=[];S.ball=null;hud();
+  home.classList.add('fade');await wait(350);home.hidden=true;
+  /* tip-off: lights slam on, camera swoops from center court down to the rim */
+  S.lights=0;S.player=42;S.x=25;S.focus=60;
+  showBanner('TIP OFF','', '#ff8a3d');
+  const fl=flicker(1);S.walking=true;
+  await Promise.all([fl,tween(S,'focus',4,1500),tween(S,'player',4,1500)]);
+  S.walking=false;busy=false;ask();
+}
+function ask(){
+  hud();clearInterval(tick);
+  const p=G.ps[G.i];let sel=-1,items=[],pend=null,live=true;const deadline=performance.now()+SECS*1000;
+  dock.hidden=false;
+  dock.innerHTML=`<div class="dq"><span class="qn">PROMPT ${G.i+1}/${N}</span><span class="secs" id="secs">${SECS}</span></div>
+  <label class="prompt" for="ans">${esc(p.q)}</label>
+  <div class="timer" id="tm"><div></div></div>
+  <form id="f" autocomplete="off"><div class="field" id="fld"><input type="text" id="ans" autocapitalize="words" spellcheck="false" placeholder="Your answer" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list"><ul class="sug" id="sug" role="listbox"></ul></div><button class="btn">SHOOT</button></form>
+  <div class="note" id="note" role="status"></div>`;
+  const q=id=>dock.querySelector('#'+id),inp=q('ans'),ul=q('sug'),bar=dock.querySelector('#tm div'),tm=q('tm'),secs=q('secs'),note=q('note'),fld=q('fld');
+  const paint=()=>{ul.innerHTML=items.map((n,j)=>`<li role="option" id="s${j}" aria-selected="${j===sel}">${esc(n)}</li>`).join('');inp.setAttribute('aria-expanded',items.length?'true':'false');inp.setAttribute('aria-activedescendant',sel>=0?'s'+sel:'')};
+  const say=(m,bad)=>{note.textContent=m;if(bad){fld.classList.remove('shake');void fld.offsetWidth;fld.classList.add('shake')}};
+  inp.addEventListener('input',()=>{note.textContent='';pend=null;items=suggest(inp.value);sel=-1;paint()});
+  inp.addEventListener('keydown',e=>{if(!items.length)return;
+    if(e.key==='ArrowDown'){e.preventDefault();sel=(sel+1)%items.length;paint()}
+    else if(e.key==='ArrowUp'){e.preventDefault();sel=(sel-1+items.length)%items.length;paint()}
+    else if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();inp.value=items[sel<0?0:sel];items=[];paint()}
+    else if(e.key==='Escape'){items=[];paint()}
+    else if(e.key==='Enter'&&sel>=0){e.preventDefault();inp.value=items[sel];items=[];paint();submit()}});
+  ul.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();inp.value=li.textContent;items=[];paint();submit()});
+  inp.focus();
+  tick=setInterval(()=>{const rem=Math.max(0,deadline-performance.now());
+    secs.textContent=Math.ceil(rem/1000);bar.style.width=(rem/(SECS*1000)*100)+'%';
+    const low=rem<5000;tm.classList.toggle('low',low);secs.classList.toggle('low',low);
+    if(rem<=0)timeUp()},100);
+  function timeUp(){clearInterval(tick);live=false;const r=match(p,inp.value);if(r.s==='ok')resolve(p,r.i,'ok');else resolve(p,null,'time',inp.value)}
+  function submit(){if(!live)return;const r=match(p,inp.value);
+    if(r.s==='empty')return;
+    if(r.s==='amb'){say('More than one fits. Add a first name or city.',true);inp.select();return}
+    if(r.s==='no'){say('Not an accepted answer. Try another.',true);inp.select();items=[];paint();return}
+    if(r.f&&pend!==norm(inp.value)){pend=norm(inp.value);say(`Did you mean ${p.e[r.i].n}? Press Enter again to confirm, or edit it.`);return}
+    live=false;resolve(p,r.i,'ok')}
+  q('f').addEventListener('submit',e=>{e.preventDefault();submit()});
+}
+async function resolve(p,i,why,typed){
+  clearInterval(tick);
+  const tx=String(typed||'').trim(),r=why==='ok'?{pid:p.id,ans:p.e[i].n,t:p.e[i].t}:{pid:p.id,ans:tx||null,t:0,why};
+  const before=score(G.res);G.res.push(r);const k=G.i,last=k===N-1,c=r.t?T[r.t].c:'#9a90a8';
+  dock.innerHTML=`<div class="dq"><span class="qn">PROMPT ${k+1}/${N}</span></div><p class="prompt small">${esc(p.q)}</p>
+  <div class="res"><div><div class="tierLed" style="--c:${c}">${r.t?T[r.t].n.toUpperCase():'AIRBALL'}</div>
+  <div class="ansl">${r.t?esc(r.ans):r.ans?`Time. “${esc(r.ans)}” wasn't accepted`:'Shot clock ran out'}</div></div><div class="ptsBig" id="pts">+0</div></div>
+  <div class="row"><button class="btn" id="next" disabled>${last?'FINAL SCORE ▶':'NEXT PROMPT ▶'}</button></div>`;
+  const nb=dock.querySelector('#next'),pts=dock.querySelector('#pts');
+  showBanner(r.t?T[r.t].n.toUpperCase():'AIRBALL',r.t?'+'+T[r.t].p:'',c);
+  if(r.t){
+    const gain=T[r.t].p,to=4+(before+gain)/10,dur=700+gain*9,t0=performance.now();
+    const count=now=>{const u=RM?1:Math.min(1,(now-t0)/dur),v=Math.round(gain*u);pts.textContent='+'+v;hud(before+v);if(u<1)requestAnimationFrame(count)};requestAnimationFrame(count);
+    S.walking=true;await Promise.all([tween(S,'player',to,dur),tween(S,'focus',to,dur),tween(S,'x',XS[k],dur)]);S.walking=false;
+    await shoot(true);S.shots.push({x:XS[k],y:to,c:T[r.t].c});
+  }else await shoot(false);
+  nb.disabled=false;nb.focus();
+  nb.addEventListener('click',()=>{G.i++;if(G.i>=N){dock.hidden=true;end()}else ask()});
+}
+async function end(replay){
+  hud();const s=score(G.res),daily=G.mode==='daily',ft=Math.round(4+s/10);
+  if(daily&&!replay)ls.set('dr-'+today,{ps:G.ps.map(p=>p.id),res:G.res,s});
+  const share=`Deep Range ${daily?'Daily #'+dayNo:'Free play'} · ${s}/700 · ${ft} ft\n`+G.res.map(r=>r.t?T[r.t].n:'Airball').join(' · ');
+  endv.hidden=false;endv.classList.remove('fade');
+  endv.innerHTML=`<div class="card">
+   <div class="qn">${daily?'DAILY #'+dayNo:'FREE PLAY'} · FINAL</div>
+   <div><span class="total">${s}</span><span style="color:var(--mute)"> / 700 · ${ft} FT</span></div>
+   <div class="verdict">${s>=520?'Logo range. Unguardable.':s>=380?'Certified shooter.':s>=240?'Solid rotation player.':'Stay in the paint, rookie.'}</div>
+   <div id="stats" style="display:grid;gap:10px"><p style="margin:0;color:var(--mute)">${daily?'Loading today’s scoreboard…':'Free play doesn’t count toward the daily scoreboard.'}</p></div>
+   <table><thead><tr><th>#</th><th>Your answer</th><th class="r">Shot</th></tr></thead><tbody>
+   ${G.res.map((r,k)=>`<tr><td>${k+1}</td><td>${r.ans?esc(r.ans):'<span style="color:var(--mute)">—</span>'}<div class="q">${esc(G.ps[k].q)}</div></td><td class="r" style="color:${r.t?T[r.t].c:'#9a90a8'}">${r.t?T[r.t].n+' '+T[r.t].p:'Airball 0'}</td></tr>`).join('')}
+   </tbody></table>
+   <div class="row"><button class="btn" id="copy">COPY RESULT</button><button class="btn ghost" id="again">FREE PLAY</button><button class="btn ghost" id="homeB">HOME</button></div>
+   <div class="note" id="cnote"></div></div>`;
+  const q=id=>endv.querySelector('#'+id);
+  q('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(share);q('cnote').textContent='Copied. Paste it in the group chat.'}catch(e){q('cnote').textContent=share}});
+  q('again').addEventListener('click',()=>{endv.hidden=true;start('free')});
+  q('homeB').addEventListener('click',intro);
+  if(!daily)return;
+  if(!replay&&await withTimeout(statsReady,10000))await withTimeout(Stats.submit(today,s).catch(()=>false),10000);
+  let sc=await todayScores();const box=q('stats');if(!box)return;
+  if(!sc){box.innerHTML='<p style="margin:0;color:var(--mute)">Today’s scoreboard can’t be reached right now.</p>';return}
+  if(!sc.length)sc=[s];
+  const n=sc.length,avg=Math.round(sc.reduce((a,b)=>a+b,0)/n),below=sc.filter(v=>v<s).length,ties=sc.filter(v=>v===s).length;
+  const pct=n>1?Math.round((below+(ties-1)/2)/(n-1)*100):100;
+  const bins=Array.from({length:7},(_,j)=>sc.filter(v=>Math.min(6,Math.floor(v/100))===j).length),mx=Math.max(...bins,1),you=Math.min(6,Math.floor(s/100));
+  box.innerHTML=`<div class="kpis"><div><b>${avg}</b><span>today’s average</span></div><div><b>${n>1?pct+'%':'FIRST'}</b><span>${n>1?'of players you beat':'no one else yet'}</span></div><div><b>${n}</b><span>player${n===1?'':'s'} today</span></div></div>
+  <div class="hist">${bins.map((c,j)=>`<div class="hb${j===you?' you':''}"><span>${j*100}–${j===6?700:j*100+99}</span><span class="bar"><i style="width:${c/mx*100}%"></i></span><span class="r">${c}</span></div>`).join('')}</div>`;
+}
+intro();
+}
+</script>
+</body>
+</html>
