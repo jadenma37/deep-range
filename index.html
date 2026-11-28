@@ -103,7 +103,7 @@ input[type=text]:focus{outline:none;border-color:var(--ball)}
 .heroSub{font-size:22px;color:var(--mute);padding-bottom:6px}.heroSub b{font:400 15px/1.6 'Press Start 2P',monospace}
 .sh{margin:6px 0 10px;font:13px/1 Silkscreen,monospace;letter-spacing:.14em;color:var(--mute);display:flex;align-items:center;gap:10px;font-weight:400}
 .sh::after{content:"";flex:1;border-top:2px dashed #3a2d4d}.sh span{color:#6a5a84}
-.field{position:relative;min-height:190px}.field svg{display:block}
+.fieldc{position:relative;min-height:190px}.fieldc svg{display:block}
 .mute{color:var(--mute);margin:0}
 .beat{margin:8px 0 0;font:13px/1.5 'Press Start 2P',monospace;color:#7fd6ff;letter-spacing:.04em}.beat b{color:var(--led);font-weight:400}
 .chartRow{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
@@ -230,7 +230,7 @@ const okScore=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=700;
 const Stats={mode:null,db:null,me:null,mine:{},
   async init(){
     const sb=window.DR_SUPABASE;
-    if(sb&&typeof sb.url==='string'&&sb.url.startsWith('https://')&&sb.key){this.mode='sb';this.sb=sb;return true}
+    if(sb&&typeof sb.url==='string'&&sb.url.startsWith('https://')&&sb.key){this.mode='sb';this.sb={url:sb.url.trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,''),key:String(sb.key).trim()};return true}
     try{const db=await claude.use('db');if(!db)return false;const u=await claude.use('user');
       this.db=db;this.me=u?await u.id():null;this.mode='db';
       if(this.me){const d=await db.doc('scores/'+this.me).get();const x=d.exists?d.data()?.d:null;if(x&&typeof x==='object')this.mine={...x}}
@@ -478,7 +478,7 @@ async function end(replay){
   endv.innerHTML=`<div class="card">
    <div class="ehead"><span class="tag2">DEEP RANGE</span><span class="qn">${daily?'DAILY #'+dayNo:'FREE PLAY'} · FINAL</span></div>
    <div class="hero"><span class="total">${s}</span><span class="heroSub"><b style="color:${band.c}">${band.n.toUpperCase()}</b><br>deepest make ${ft} ft</span></div>
-   <section><h3 class="sh">Today’s field</h3><div class="field" id="field"><p class="mute">${daily?'Loading today’s scoreboard…':'Free play doesn’t count toward today’s field. Play the Daily to see where you stack up.'}</p></div><p class="beat" id="beat"></p></section>
+   <section><h3 class="sh">Today’s field</h3><div class="fieldc" id="field"><p class="mute">${daily?'Loading today’s scoreboard…':'Free play doesn’t count toward today’s field. Play the Daily to see where you stack up.'}</p></div><p class="beat" id="beat"></p></section>
    <section><h3 class="sh">Shot chart <span>deeper = rarer</span></h3><div class="chartRow"><div class="mc">${shotChart(G.res)}</div>
     <ol class="log">${G.res.map((r,k)=>`<li><span class="ln" style="background:${r.t?T[r.t].c:'#4a3a60'}">${k+1}</span><span class="la">${r.ans?esc(r.ans):'<span class="mute">—</span>'} <span class="lt" style="color:${r.t?T[r.t].c:'#9a90a8'}">${r.t?T[r.t].n+' +'+T[r.t].p:'Airball 0'}</span><small>${esc(G.ps[k].q)}</small></span></li>`).join('')}</ol></div></section>
    <section><h3 class="sh">Scouting report</h3><ul class="bands">${BANDS.map(b=>`<li class="${b===band?'me':''}"><span class="bb" style="background:${b.c}"></span><span class="br" style="color:${b.c}">${b.hi===700?b.lo+'+':b.lo+'–'+b.hi}</span><span><b>${b.n}.</b> ${b.d}</span></li>`).join('')}</ul></section>
