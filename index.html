@@ -492,9 +492,11 @@ async function end(replay){
   if(!replay&&await withTimeout(statsReady,10000))await withTimeout(Stats.submit(today,s).catch(()=>false),10000);
   let sc=await todayScores();const fig=q('field'),beat=q('beat');if(!fig)return;
   if(!sc){fig.innerHTML='<p class="mute">Today’s scoreboard can’t be reached right now.</p>';return}
-  if(!sc.length)sc=[s];
-  const n=sc.length,below=sc.filter(v=>v<s).length,ties=sc.filter(v=>v===s).length,pct=n>1?Math.round((below+(ties-1)/2)/(n-1)*100):100;
-  beat.innerHTML=n>1?`Better than <b>${pct}%</b> of today’s ${n} players`:`You’re the first one on the floor today`;
+  /* compare against everyone else: drop one copy of your own score if it's already in the list */
+  const others=[...sc],me=others.indexOf(s);if(me>=0)others.splice(me,1);
+  sc=[...others,s];const n=sc.length;
+  const pct=others.length?Math.max(0,Math.min(100,Math.round((others.filter(v=>v<s).length+others.filter(v=>v===s).length/2)/others.length*100))):100;
+  beat.innerHTML=others.length?`Better than <b>${pct}%</b> of today’s ${n} players`:`You’re the first one on the floor today`;
   const draw=()=>drawField(fig,sc,s);draw();
   const ro=new ResizeObserver(draw);ro.observe(fig);
 }
